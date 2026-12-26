@@ -4765,6 +4765,7 @@ const BK_NIVELES=['Principiante','Intermedio','Avanzado'];
 const BANK={status:'loading', items:[], db:null, started:false};
 function bkEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 function bkStart(){
+  locStart();
   if(BANK.started) return; BANK.started=true;
   if(!window.claude || typeof window.claude.use!=='function'){ BANK.status='nodb'; return; }
   const timer=setTimeout(()=>{ if(BANK.status==='loading'){ BANK.status='timeout'; bkRefresh(); } },10000);
@@ -4871,18 +4872,18 @@ function bkFillList(list){
   const f=state.bf||{q:'',edad:'',cat:'',nivel:''};
   list.innerHTML='';
   const note=bkStatusNote();
-  if(note){ const p=document.createElement('div'); p.className='bk-note'; p.textContent=note; list.appendChild(p); if(BANK.status!=='timeout') return; }
-  if(BANK.status==='loading'){ const p=document.createElement('div'); p.className='bk-note'; p.textContent='Cargando ejercicios…'; list.appendChild(p); return; }
+  if(note){ const p=document.createElement('div'); p.className='bk-note'; p.textContent=note; list.appendChild(p); if(BANK.status!=='timeout' && !LOC.ej.length) return; }
+  if(BANK.status==='loading' && !LOC.ej.length){ const p=document.createElement('div'); p.className='bk-note'; p.textContent='Cargando ejercicios…'; list.appendChild(p); return; }
   const arr=(v)=>Array.isArray(v)?v.map(String):[];
-  let items=BANK.items.slice();
+  const ALL=BANK.items.concat(LOC.ej); let items=ALL.slice();
   const q=bkNorm(f.q).trim();
   items=items.filter(x=> (!f.edad||arr(x.edades).includes(f.edad)) && (!f.cat||arr(x.categorias).includes(f.cat)) && (!f.nivel||x.nivel===f.nivel) && (!f.fuente || (f.fuente==='pb') === (bkNorm(bkAutor(x))==='palencia basket'))
-    && (!q || (/^\d+$/.test(q)? String(x.num)===q : bkNorm([x.titulo,x.objetivo,x.desarrollo,x.variantes].join(' ')).includes(q))));
-  items.sort((a,b)=> (Number(a.num)||1e9)-(Number(b.num)||1e9) || String(a.titulo||'').localeCompare(String(b.titulo||''),'es'));
+    && (!q || (/^m?\d+$/.test(q)? String(x.num).toLowerCase()===q : bkNorm([x.titulo,x.objetivo,x.desarrollo,x.variantes].join(' ')).includes(q))));
+  const sk=x=>x._local?1e6+(Number(String(x.num).slice(1))||0):(Number(x.num)||1e9); items.sort((a,b)=> sk(a)-sk(b) || String(a.titulo||'').localeCompare(String(b.titulo||''),'es'));
   const cnt=document.createElement('div'); cnt.className='bk-meta'; cnt.style.marginBottom='4px';
-  cnt.textContent= items.length+' de '+BANK.items.length+' ejercicios';
+  cnt.textContent= items.length+' de '+ALL.length+' ejercicios'+(LOC.ej.length?' ('+LOC.ej.length+' en este dispositivo)':'');
   list.appendChild(cnt);
-  if(!BANK.items.length){ const p=document.createElement('div'); p.className='bk-note'; p.textContent= state.master?'Todavía no hay ejercicios. Añade el primero desde «Introducir ejercicio».':'Todavía no hay ejercicios en el banco.'; list.appendChild(p); return; }
+  if(!ALL.length){ const p=document.createElement('div'); p.className='bk-note'; p.textContent= state.master?'Todavía no hay ejercicios. Añade el primero desde «Introducir ejercicio».':'Todavía no hay ejercicios en el banco.'; list.appendChild(p); return; }
   if(!items.length){ const p=document.createElement('div'); p.className='bk-note'; p.textContent='Ningún ejercicio cumple estos filtros.'; list.appendChild(p); return; }
   items.forEach(x=>{
     const d=document.createElement('details'); d.className='bk-card'; if(state.bkOpen===x.id) d.open=true;
@@ -4893,7 +4894,7 @@ function bkFillList(list){
     const url=(typeof x.fuente==='string' && /^https:\/\//.test(x.fuente))?x.fuente:'';
     const autor=bkAutor(x);
     const src=`<div class="bk-src">Fuente: <b>${bkEsc(autor)}</b>${x.autorNombre?` · Autor: <b>${bkEsc(x.autorNombre)}</b>`:''}${url?` · <a href="${bkEsc(url)}" target="_blank" rel="noopener" style="color:#36C9B0;">ver ficha original</a>`:''}</div>`;
-    d.innerHTML=`<summary><h3>${x.num!=null?`<span style="color:#e8833a;">Nº ${bkEsc(x.num)}</span> · `:''}${bkEsc(x.titulo||'Sin título')}</h3><div class="bk-tags">
+    d.innerHTML=`<summary><h3>${x.num!=null?`<span style="color:#e8833a;">${x._local?'📱 '+bkEsc(x.num):'Nº '+bkEsc(x.num)}</span> · `:''}${bkEsc(x.titulo||'Sin título')}${x._local?' <span class="bk-tag" style="border-color:#36C9B0;color:#36C9B0;">Mío · en este dispositivo</span>':''}</h3><div class="bk-tags">
       ${x.nivel?`<span class="bk-tag n${ni<0?0:ni}">${bkEsc(x.nivel)}</span>`:''}
       ${arr(x.categorias).map(c=>`<span class="bk-tag c">${bkEsc(c)}</span>`).join('')}
       ${arr(x.edades).slice().sort((a,b)=>BK_EDADES.indexOf(a)-BK_EDADES.indexOf(b)).map(c=>`<span class="bk-tag e">${bkEsc(c)}</span>`).join('')}
@@ -4906,9 +4907,14 @@ function bkFillList(list){
         ${src}
       </div>`;
     if(d.open) fillPz();
-    if(miAllowed() && state.bank==='ver'){ miStyle(); const bb=document.createElement('div'); bb.className='mi-bar'; bb.appendChild(favButton(x));
+    if(x._local && miAllowed()){ miStyle(); const lb=document.createElement('div'); lb.className='mi-bar';
+      lb.appendChild(miButton('🗓 Añadir al planificador','pl-btn main',()=>{ plAddOne(x); state.bank='plan'; render(); window.scrollTo(0,0); }));
+      lb.appendChild(miButton('✏️ Editar','pl-btn',()=>neEdit(x)));
+      lb.appendChild(miButton('📄 Descargar PDF','pl-btn',async b=>{ b.disabled=true; try{ await exDownload(x); b.textContent='✓ PDF descargado'; }catch(e){ b.textContent=e&&e.code==='declined'?'Descarga cancelada':'No se ha podido crear el PDF'; } b.disabled=false; }));
+      lb.appendChild(confirmBtn('🗑 Borrar de este dispositivo',()=>locDelEj(x.id))); d.querySelector('.bk-body').appendChild(lb); }
+    else if(miAllowed() && state.bank==='ver'){ miStyle(); const bb=document.createElement('div'); bb.className='mi-bar'; bb.appendChild(favButton(x));
       bb.appendChild(miButton('✏️ Usar como base para uno nuevo','pl-btn',()=>neFromBank(x))); d.querySelector('.bk-body').appendChild(bb); }
-    if(state.bank==='admin' && state.master){
+    if(!x._local && state.bank==='admin' && state.master){
       const ep=document.createElement('button'); ep.className='bk-del'; ep.style.borderColor='#36C9B0'; ep.style.color='#36C9B0'; ep.style.marginRight='8px'; ep.textContent='✏️ Editar pizarra';
       ep.onclick=()=>{
         if(d.querySelector('.pz-ed')) return;
@@ -4941,6 +4947,94 @@ function bkFillList(list){
     list.appendChild(d);
   });
 }
+// ================= GUARDADO EN ESTE DISPOSITIVO =================
+// Ejercicios (códigos M1, M2…) y entrenamientos guardados en el navegador de este dispositivo
+// (IndexedDB; si no está disponible, localStorage). No se comparten ni se sincronizan.
+const LOC={ready:false, ej:[], planes:[], next:1, started:false, p:null, _db:null};
+function locIDB(){
+  if(LOC._db) return LOC._db;
+  LOC._db=new Promise(res=>{ try{ const r=indexedDB.open('febStatsLocal',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); }catch(e){ res(null); } });
+  return LOC._db;
+}
+async function locGet(k){
+  const db=await locIDB();
+  if(db) return new Promise(res=>{ try{ const q=db.transaction('kv','readonly').objectStore('kv').get(k); q.onsuccess=()=>res(q.result); q.onerror=()=>res(undefined); }catch(e){ res(undefined); } });
+  try{ const v=localStorage.getItem('febLocal:'+k); return v==null?undefined:JSON.parse(v); }catch(e){ return undefined; }
+}
+async function locPut(k,v){
+  const db=await locIDB();
+  if(db) return new Promise((res,rej)=>{ try{ const tx=db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }catch(e){ rej(e); } });
+  localStorage.setItem('febLocal:'+k,JSON.stringify(v));
+}
+const locClean=x=>{ const o={}; Object.keys(x||{}).forEach(k=>{ if(!/^_/.test(k)) o[k]=x[k]; }); return o; };
+const locMark=list=>list.map(x=>Object.assign({},x,{_local:true}));
+const locNum=x=>Number(String(x&&x.num||'').replace(/^M/i,''))||0;
+function locStart(){
+  if(LOC.started) return LOC.p; LOC.started=true;
+  LOC.p=Promise.all([locGet('ejercicios'),locGet('planes'),locGet('mNext')]).then(([e,p,n])=>{
+    LOC.ej=locMark(Array.isArray(e)?e:[]); LOC.planes=Array.isArray(p)?p:[];
+    LOC.next=Math.max(Number(n)||1,...LOC.ej.map(x=>locNum(x)+1),1); LOC.ready=true; locRefresh();
+  }).catch(()=>{ LOC.ready=true; locRefresh(); });
+  return LOC.p;
+}
+function locRefresh(){
+  if((state.bank==='ver'||state.bank==='admin') && !state.bkEditing){ const l=document.getElementById('bkList'); if(l) bkFillList(l); }
+  if(state.bank==='mios') mioFill();
+  if(state.bank==='plan'){ plFillMios(); plFillList(); plRefreshSaved(); }
+}
+function locErr(e){ return e&&(e.name==='QuotaExceededError'||/quota/i.test(String(e&&e.message)))?'No queda espacio en este dispositivo. Borra algún ejercicio o quita pistas de la pizarra.':'No se ha podido guardar en este dispositivo.'; }
+async function locSaveEj(data,id){
+  await locStart(); const now=new Date().toISOString(); const list=LOC.ej.map(locClean);
+  const i=id?list.findIndex(x=>x.id===id):-1; let rec;
+  if(i>=0){ rec=Object.assign({},data,{id,num:list[i].num,creado:list[i].creado||now,actualizado:now}); list[i]=rec; }
+  else { rec=Object.assign({},data,{id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),num:'M'+LOC.next,creado:now,actualizado:now}); list.push(rec); }
+  await locPut('ejercicios',list);
+  if(i<0){ LOC.next+=1; await locPut('mNext',LOC.next); }
+  LOC.ej=locMark(list); locRefresh(); return rec;
+}
+async function locDelEj(id){ await locStart(); const list=LOC.ej.filter(x=>x.id!==id).map(locClean); await locPut('ejercicios',list); LOC.ej=locMark(list); locRefresh(); }
+function plItemClean(i){ return i.libre?{libre:true,titulo:String(i.titulo||''),objetivo:String(i.objetivo||''),desc:String(i.desc||''),min:Number(i.min)||0}:{num:i.num,min:Number(i.min)||0,titulo:String(i.titulo||'')}; }
+async function locSavePlan(P){
+  await locStart(); const now=new Date().toISOString(); const list=LOC.planes.slice();
+  const rec={id:P.localId||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:now};
+  const i=list.findIndex(x=>x.id===rec.id); if(i>=0) list[i]=rec; else list.push(rec);
+  await locPut('planes',list); LOC.planes=list; P.localId=rec.id; locRefresh(); return rec;
+}
+async function locDelPlan(id){ await locStart(); const list=LOC.planes.filter(x=>x.id!==id); await locPut('planes',list); LOC.planes=list; if(state.plan&&state.plan.localId===id) state.plan.localId=null; locRefresh(); }
+// ---- Copia de seguridad (archivo .json) ----
+async function locBackup(){
+  await locStart();
+  const blob=new Blob([JSON.stringify({app:'FEB Stats Lab',tipo:'copia-dispositivo',v:1,fecha:new Date().toISOString(),mNext:LOC.next,ejercicios:LOC.ej.map(locClean),planes:LOC.planes},null,1)],{type:'application/json'});
+  const name='Copia Palencia Basket '+new Date().toISOString().slice(0,10)+'.json';
+  const dl=window.claude&&typeof window.claude.use==='function'?await window.claude.use('downloads').catch(()=>null):null;
+  if(dl){ await dl.save({filename:name,data:blob}); return name; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return name;
+}
+async function locRestore(file){
+  await locStart();
+  const d=JSON.parse(await file.text());
+  if(!d||d.tipo!=='copia-dispositivo'||!Array.isArray(d.ejercicios)) throw new Error('formato');
+  const ej=LOC.ej.map(locClean), byId=Object.fromEntries(ej.map((x,i)=>[x.id,i])); let nE=0,nP=0;
+  for(const x of d.ejercicios){ if(!x||!x.id) continue;
+    if(x.id in byId){ const cur=ej[byId[x.id]]; if(String(x.actualizado||'')>String(cur.actualizado||'')){ ej[byId[x.id]]=Object.assign({},x,{num:cur.num}); nE++; } }
+    else { const rec=Object.assign({},x); if(!/^M\d+$/i.test(rec.num||'')||ej.some(y=>String(y.num).toUpperCase()===String(rec.num).toUpperCase())) rec.num='M'+Math.max(LOC.next,...ej.map(y=>locNum(y)+1)); ej.push(rec); byId[rec.id]=ej.length-1; nE++; } }
+  const pl=LOC.planes.slice(), pById=Object.fromEntries(pl.map((x,i)=>[x.id,i]));
+  for(const p of (Array.isArray(d.planes)?d.planes:[])){ if(!p||!p.id) continue;
+    if(p.id in pById){ if(String(p.actualizado||'')>String(pl[pById[p.id]].actualizado||'')){ pl[pById[p.id]]=p; nP++; } } else { pl.push(p); nP++; } }
+  LOC.next=Math.max(LOC.next,Number(d.mNext)||1,...ej.map(y=>locNum(y)+1));
+  await locPut('ejercicios',ej); await locPut('planes',pl); await locPut('mNext',LOC.next);
+  LOC.ej=locMark(ej); LOC.planes=pl; locRefresh(); return {nE,nP};
+}
+function locBackupBar(){
+  const bar=document.createElement('div'); bar.className='mi-bar';
+  const msg=document.createElement('span'); msg.className='bk-meta'; msg.style.margin='0';
+  bar.appendChild(miButton('⬇️ Descargar copia de seguridad','pl-btn',async b=>{ b.disabled=true; try{ const n=await locBackup(); msg.style.color='#36C9B0'; msg.textContent='✓ Copia descargada: '+n; }catch(e){ msg.style.color='var(--crimson)'; msg.textContent=e&&e.code==='declined'?'Descarga cancelada.':'No se ha podido descargar la copia.'; } b.disabled=false; }));
+  const inp=document.createElement('input'); inp.type='file'; inp.accept='.json,application/json'; inp.style.display='none';
+  inp.onchange=async()=>{ const f=inp.files&&inp.files[0]; inp.value=''; if(!f) return; try{ const r=await locRestore(f); msg.style.color='#36C9B0'; msg.textContent='✓ Copia recuperada: '+r.nE+' ejercicios y '+r.nP+' entrenamientos añadidos o actualizados.'; }catch(e){ msg.style.color='var(--crimson)'; msg.textContent=e&&e.message==='formato'?'Ese archivo no es una copia de seguridad de la app.':locErr(e); } };
+  bar.appendChild(inp); bar.appendChild(miButton('⬆️ Recuperar copia','pl-btn',()=>inp.click())); bar.appendChild(msg);
+  return bar;
+}
+
 // ================= INTRODUCIR EJERCICIO · VALIDACIÓN · GUARDADOS =================
 // Admin: lo que introduce va directo al banco (ejercicios). Entrenadores: queda pendiente en
 // aportes/<id>/ex hasta que el administrador lo valida; al aprobarlo se copia a ejercicios con su Nº.
@@ -4996,7 +5090,7 @@ function neNew(){ return {path:null, num:null, creado:'', titulo:'', autorNombre
 function neCopy(x){ const m=neNew(); NE_TXT.forEach(k=>m[k]=String(x[k]||'')); m.edades=Array.isArray(x.edades)?x.edades.slice():[]; m.categorias=Array.isArray(x.categorias)?x.categorias.slice():[]; m.nivel=x.nivel||''; return m; }
 function neTabs0(x){ const fs=Array.isArray(x.fases)?x.fases.filter(tbHas):[]; return fs.length>1?JSON.parse(JSON.stringify(fs)):null; }
 function neFromBank(x){ const m=neCopy(x); m.autorNombre=''; m.tablero=x.tablero||null; m.fases=neTabs0(x); m.basePz=x.tablero?null:(x.pizarra||null); m.basado='Nº '+x.num+' · '+bkAutor(x); state.ne=m; state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }
-function neEdit(x){ const m=neCopy(x); m.path=x._path; m.num=x.num||null; m.creado=x.creado||''; m.basado=x.basado||''; m.tablero=x.tablero||null; m.fases=neTabs0(x); m.basePz=x.tablero?null:(x.pizarra||null); state.ne=m; state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }
+function neEdit(x){ const m=neCopy(x); m.path=x._path||null; m.localId=x._local?x.id:null; m.num=x.num||null; m.creado=x.creado||''; m.basado=x.basado||''; m.tablero=x.tablero||null; m.fases=neTabs0(x); m.basePz=x.tablero?null:(x.pizarra||null); state.ne=m; state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }
 
 // ---- Varias pistas (Pista 1, Pista 2…) para explicar un ejercicio ----
 function neFases(m){ if(!Array.isArray(m.fases)||!m.fases.length) m.fases=[m.tablero||null]; if(!(m.fi>=0&&m.fi<m.fases.length)) m.fi=0; return m.fases; }
@@ -5125,7 +5219,7 @@ function screenBankNew(){
   const m=state.ne||(state.ne=neNew()); neFases(m);
   const chk=(name,arr,sel)=>`<div class="bk-checks">${arr.map(v=>`<label><input type="checkbox" name="${name}" value="${bkEsc(v)}"${sel.includes(v)?' checked':''}><span>${bkEsc(v)}</span></label>`).join('')}</div>`;
   const editing=!!m.path, pendiente=editing&&/^aportes\//.test(m.path), admin=state.master;
-  div.innerHTML=`<h1 class="headline" style="margin-bottom:4px;">${editing?(pendiente?'✏️ Editar ejercicio pendiente':'✏️ Editar ejercicio Nº '+bkEsc(m.num)):'➕ Introducir ejercicio'}</h1>
+  div.innerHTML=`<h1 class="headline" style="margin-bottom:4px;">${m.localId?'✏️ Editar '+bkEsc(m.num)+' (en este dispositivo)':editing?(pendiente?'✏️ Editar ejercicio pendiente':'✏️ Editar ejercicio Nº '+bkEsc(m.num)):'➕ Introducir ejercicio'}</h1>
   <p class="sub">${admin?'Lo que guardes aquí aparece al momento en el Banco de ejercicios. También puedes descargarlo en PDF.':'Dibuja el ejercicio y rellena la ficha. Después puedes descargarlo en PDF o enviárselo por correo al administrador para que lo añada al banco.'} Los campos con * son obligatorios.</p>
   ${admin?`<div class="bk-note" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">✉️ Correo donde recibes los ejercicios de los entrenadores:
      <input class="bk-in" id="cfgMail" data-cfgmail type="email" placeholder="tu@correo.com" style="max-width:280px;"><button type="button" class="pl-btn" id="cfgSave">Guardar correo</button><span class="bk-meta" id="cfgMsg" style="margin:0;"></span></div>`:''}
@@ -5148,9 +5242,10 @@ function screenBankNew(){
   <div class="bk-meta" style="margin-top:10px;">Fuente: <b>Palencia Basket</b> · Autor: el nombre que pongas arriba.</div>
   <div class="mi-bar">
    ${admin||pendiente?`<button type="button" class="bk-save" id="neSave" style="margin:0;">Guardar ejercicio</button>`:''}
+   <button type="button" class="${admin?'pl-btn':'bk-save'}" id="neLocal" style="margin:0;">💾 Guardar en este dispositivo</button>
    <button type="button" class="${admin?'pl-btn':'bk-save'}" id="nePdf" style="margin:0;">📄 Descargar PDF</button>
    ${admin?'':`<button type="button" class="bk-save" id="neMail" style="margin:0;background:#36C9B0;">✉️ Enviar por email</button>`}
-   ${editing?'<button type="button" class="pl-btn" id="neCancel">Cancelar</button>':''}<span id="neMsg" class="bk-meta" role="status" style="margin:0;"></span></div>
+   ${editing||m.localId?'<button type="button" class="pl-btn" id="neCancel">Cancelar</button>':''}<span id="neMsg" class="bk-meta" role="status" style="margin:0;"></span></div>
   <div id="neMailBox"></div>`;
   const $=id=>div.querySelector('#'+id);
   NE_TXT.forEach(k=>{ const el=$('ne_'+k); el.value=m[k]||''; el.oninput=()=>{ m[k]=el.value; }; });
@@ -5198,7 +5293,14 @@ function screenBankNew(){
     }catch(e){ msg.style.color='var(--crimson)'; msg.textContent= e&&e.code==='declined'?'Descarga cancelada: el PDF es necesario para adjuntarlo al correo.':'No se ha podido crear el PDF'+(e&&e.code?' ('+e.code+')':'')+'.'; }
     b.disabled=false;
   };
-  if($('neCancel')) $('neCancel').onclick=()=>{ state.ne=null; state.bank=state.master&&/^aportes\//.test(m.path||'')?'validar':(state.master?'admin':'mios'); render(); window.scrollTo(0,0); };
+  $('neLocal').onclick=async()=>{
+    const data=collect(); if(!data) return; const msg=$('neMsg'), b=$('neLocal'); b.disabled=true; msg.style.color='var(--ink-dim)'; msg.textContent='Guardando…';
+    try{ const rec=await locSaveEj(data,m.localId); const was=m.localId; state.ne=null;
+      if(was){ state.bank='ver'; state.bkOpen=rec.id; render(); } else { state.neMsg='✓ Guardado en este dispositivo como '+rec.num+': «'+rec.titulo+'». Ya aparece en el Banco de ejercicios y en el planificador puedes añadirlo escribiendo '+rec.num+'.'; render(); }
+      window.scrollTo(0,0);
+    }catch(e){ b.disabled=false; msg.style.color='var(--crimson)'; msg.textContent=locErr(e); }
+  };
+  if($('neCancel')) $('neCancel').onclick=()=>{ if(m.localId){ state.ne=null; state.bank='ver'; render(); window.scrollTo(0,0); return; } state.ne=null; state.bank=state.master&&/^aportes\//.test(m.path||'')?'validar':(state.master?'admin':'mios'); render(); window.scrollTo(0,0); };
   if($('neSave')) $('neSave').onclick=async()=>{
     const data=collect(); if(!data) return; const msg=$('neMsg'), btn=$('neSave');
     if(JSON.stringify(data.fases||data.tablero||'').length>220000){ bad('La pizarra pesa demasiado. Quita pistas o fotos de jugadores y vuelve a guardar.'); return; }
@@ -5276,16 +5378,18 @@ function vaFill(list){
 
 // ---- Mis ejercicios: guardados del banco + enviados por mí + creados por mí (P1…) ----
 function screenMios(){
-  miStyle(); miStart(); plStart(); bkStart(); favStart(); pendStart(); bkMe().then(()=>mioFill());
+  miStyle(); miStart(); plStart(); bkStart(); locStart(); favStart(); pendStart(); bkMe().then(()=>mioFill());
   const div=document.createElement('div');
   div.innerHTML=`<h1 class="headline" style="margin-bottom:4px;">✏️ Mis ejercicios</h1>
   <p class="sub">Los ejercicios que guardas del banco (pulsa «☆ Guardar en mis ejercicios» en cualquiera) y los que has creado tú. Solo los ves tú.</p>
   <div class="mi-bar"></div>
+  <h4 class="mi-h">📱 Guardados en este dispositivo (M1, M2…)</h4><div id="mioLocBar"></div><div id="mioLoc"></div>
   <h4 class="mi-h">⭐ Guardados del banco</h4><div id="mioFav"></div>
   <div id="mioMineSec"><h4 class="mi-h">📥 Enviados por mí al banco</h4><div id="mioMine"></div></div>
   <div id="miSec"><h4 class="mi-h">✏️ Creados por mí (P1, P2…)</h4><div id="miList"></div></div>`;
   div.querySelector('.mi-bar').appendChild(miButton('➕ Introducir ejercicio','pl-btn main',()=>{ state.ne=neNew(); state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }));
   div.querySelector('.mi-bar').appendChild(miButton('🏀 Ir al banco','pl-btn',()=>{ state.bank='ver'; render(); window.scrollTo(0,0); }));
+  div.querySelector('#mioLocBar').appendChild(locBackupBar());
   setTimeout(()=>{ mioFill(); miFill(); },0);
   return div;
 }
@@ -5294,6 +5398,14 @@ function mioFill(){
   const fav=document.getElementById('mioFav'), mine=document.getElementById('mioMine'); if(!fav||!mine) return;
   fav.innerHTML=''; mine.innerHTML='';
   const say=(box,t)=>{ const p=document.createElement('div'); p.className='bk-note'; p.textContent=t; box.appendChild(p); };
+  const lo=document.getElementById('mioLoc'); if(lo){ lo.innerHTML='';
+    if(!LOC.ready) say(lo,'Cargando…');
+    else if(!LOC.ej.length) say(lo,'Todavía no tienes ninguno. En «Introducir ejercicio» pulsa «💾 Guardar en este dispositivo».');
+    else LOC.ej.slice().sort((a,b)=>locNum(a)-locNum(b)).forEach(x=>{ const d=exCard(x,`<span style="color:#36C9B0;">📱 ${bkEsc(x.num)}</span> · `); const bar=d.querySelector('.mi-bar');
+      bar.appendChild(miButton('🗓 Añadir al planificador','pl-btn main',()=>{ plAddOne(x); state.bank='plan'; render(); window.scrollTo(0,0); }));
+      bar.appendChild(miButton('✏️ Editar','pl-btn',()=>neEdit(x)));
+      bar.appendChild(miButton('📄 Descargar PDF','pl-btn',async b=>{ b.disabled=true; try{ await exDownload(x); b.textContent='✓ PDF descargado'; }catch(e){ b.textContent='No se ha podido crear el PDF'; } b.disabled=false; }));
+      bar.appendChild(confirmBtn('🗑 Borrar',()=>locDelEj(x.id))); lo.appendChild(d); }); }
   if(FAV.status==='nodb') say(fav,'Abre la app desde claude.ai con tu sesión iniciada para guardar ejercicios.');
   else if(FAV.status!=='ok'||BANK.status==='loading') say(fav,'Cargando…');
   else if(!FAV.nums.size) say(fav,'Todavía no has guardado ninguno. Abre un ejercicio en el Banco y pulsa «☆ Guardar en mis ejercicios».');
@@ -5410,6 +5522,9 @@ const MI_CSS=`
 .mi-two{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;}
 @media(max-width:720px){.mi-two{grid-template-columns:1fr;}.tb-host{margin:0 -12px;border-radius:0;height:72vh;}}
 .pl-mini .tb-img{max-width:150px;max-height:150px;object-fit:contain;}
+.pl-free{font-size:34px;text-align:center;line-height:1.1;}
+.pl-row.libre{border-left-color:#36C9B0;}
+#plPrint .ex .free{font-size:30px;text-align:center;}
 .mi-h{margin:22px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#e8833a;}
 .pl-mios{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
 .pl-mios .pl-btn{font-size:13px;padding:7px 11px;text-align:left;max-width:100%;}
@@ -5521,11 +5636,12 @@ function plAddOne(x){ const P=state.plan||(state.plan=plNew()); P.items.push({nu
 function plFillMios(){
   const box=document.getElementById('plMios'); if(!box) return; box.innerHTML=''; favStart();
   [...FAV.nums].sort((a,b)=>Number(a)-Number(b)).forEach(n=>{ const x=BANK.items.find(i=>String(i.num)===n); if(x) box.appendChild(miButton('⭐ Nº '+x.num+' · '+plTrunc(x.titulo,40),'pl-btn',()=>{ plAddOne(x); plFillList(); })); });
+  LOC.ej.slice().sort((a,b)=>locNum(a)-locNum(b)).forEach(x=>box.appendChild(miButton('📱 '+x.num+' · '+plTrunc(x.titulo,40),'pl-btn',()=>{ plAddOne(x); plFillList(); })));
   MIOS.items.slice().sort((a,b)=>String(a.num).localeCompare(String(b.num),'es',{numeric:true})).forEach(x=>box.appendChild(miButton('➕ '+x.num+' · '+plTrunc(x.titulo,40),'pl-btn',()=>{ plAddOne(x); plFillList(); })));
   box.appendChild(miButton('➕ Introducir ejercicio','pl-btn',()=>{ state.ne=neNew(); state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }));
 }
-function plFind(num){ return (/^P/.test(String(num))?MIOS:BANK).items.find(x=>String(x.num)===String(num)); }
-function plLabel(n){ return (/^P/.test(String(n))?'':'Nº ')+n; }
+function plFind(num){ const s=String(num); if(/^M\d+$/i.test(s)) return LOC.ej.find(x=>String(x.num).toUpperCase()===s.toUpperCase()); return (/^P/.test(s)?MIOS:BANK).items.find(x=>String(x.num)===s); }
+function plLabel(n){ return (/^[PM]/i.test(String(n))?'':'Nº ')+n; }
 function plTrunc(s,n){ s=String(s||'').replace(/\s+/g,' ').trim(); return s.length>n? s.slice(0,n-1).replace(/\s+\S*$/,'')+'…' : s; }
 function plFmtDate(f){ if(!/^\d{4}-\d{2}-\d{2}$/.test(f||'')) return f||''; const d=new Date(f+'T12:00:00'); return d.toLocaleDateString('es-ES',{weekday:'long',day:'numeric',month:'long',year:'numeric'}); }
 function plAddMin(h,m){ if(!/^\d{1,2}:\d{2}$/.test(h||'')) return ''; const [a,b]=h.split(':').map(Number); const t=a*60+b+m; return String(Math.floor(t/60)%24).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); }
@@ -5568,7 +5684,7 @@ const PL_CSS=`
 #plPrint .foot{margin-top:10px;font-size:11px;color:#666;display:flex;justify-content:space-between;}
 `;
 function screenPlanner(){
-  miStyle(); bkStart(); miStart(); plStart();
+  miStyle(); bkStart(); miStart(); plStart(); locStart();
   const P=state.plan||(state.plan=plNew());
   const div=document.createElement('div');
   if(!state.master && state.scope!=='entreno'){ div.innerHTML='<div class="bk-note">No tienes acceso al planificador.</div>'; return div; }
@@ -5582,22 +5698,25 @@ function screenPlanner(){
     <div><label>Nº jugadores</label><input class="bk-in" type="number" min="1" id="plJ"></div>
     <div><label>Duración (min)</label><input class="bk-in" type="number" min="1" id="plD"></div>
   </div>
-  <div class="pl-add"><div><label>Nº de ejercicio</label><input class="bk-in" id="plAddIn" placeholder="p. ej. 3, 7, P1"></div>
-    <button class="pl-btn main" id="plAddBtn">➕ Añadir</button><span class="bk-meta" id="plAddMsg"></span></div>
+  <div class="pl-add"><div><label>Nº de ejercicio (banco) o M1, M2… (tuyos)</label><input class="bk-in" id="plAddIn" placeholder="p. ej. 3, 7, M1"></div>
+    <button class="pl-btn main" id="plAddBtn">➕ Añadir</button><button class="pl-btn" id="plFree">📝 Bloque libre (calentamiento, vuelta a la calma…)</button><span class="bk-meta" id="plAddMsg"></span></div>
+  <datalist id="plFreeList"><option value="Calentamiento"><option value="Vuelta a la calma"><option value="Estiramientos"><option value="Charla inicial"><option value="Partido"><option value="Tiros libres"></datalist>
   <div class="bk-meta" style="margin-top:14px;">Mis ejercicios</div><div class="pl-mios" id="plMios"></div>
   <div id="plList"></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
     <button class="pl-btn main" id="plPdf">📄 Exportar a PDF</button>
-    <button class="pl-btn" id="plSave">💾 Guardar planificación</button>
+    <button class="pl-btn main" id="plLocal">💾 Guardar en este dispositivo</button>
+    <button class="pl-btn" id="plSave">☁️ Guardar en mi cuenta de Claude</button>
     <button class="pl-btn" id="plNew">🆕 Nueva</button>
     <span class="bk-meta" id="plMsg" style="align-self:center;"></span>
   </div>
-  <div class="pl-saved"><h4 style="margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#e8833a;">Planificaciones guardadas</h4><div id="plSaved"></div></div></div>`;
+  <div class="pl-saved"><h4 class="mi-h" style="margin-top:0;">📱 Mis entrenamientos (en este dispositivo)</h4><div id="plLocalSaved"></div><div id="plBkBar"></div></div>
+  <div class="pl-saved" id="plCloudSec"><h4 class="mi-h" style="margin-top:0;">☁️ Guardados en tu cuenta de Claude</h4><div id="plSaved"></div></div></div>`;
   const $=id=>div.querySelector('#'+id);
   const bind=(id,key)=>{ const el=$(id); el.value=P[key]||''; el.oninput=()=>{ P[key]=el.value; if(key==='duracion'||key==='hora') plFillList(); }; };
   bind('plF','fecha'); bind('plH','hora'); bind('plN','numero'); bind('plJ','jugadores'); bind('plD','duracion');
   const add=()=>{
-    const msg=$('plAddMsg'); const nums=($('plAddIn').value.toUpperCase().match(/P?\d+/g)||[]);
+    const msg=$('plAddMsg'); const nums=($('plAddIn').value.toUpperCase().match(/[PM]?\d+/g)||[]);
     if(!nums.length){ msg.style.color='var(--crimson)'; msg.textContent='Escribe uno o varios números.'; return; }
     const ok=[], bad=[];
     nums.forEach(n=>{ const x=plFind(n); if(x){ plAddOne(x); ok.push(n); } else bad.push(n); });
@@ -5606,6 +5725,11 @@ function screenPlanner(){
     if(ok.length) $('plAddIn').value='';
     plFillList();
   };
+  $('plFree').onclick=()=>{ P.items.push({libre:true,titulo:'',objetivo:'',desc:'',min:10}); plFillList(); const t=[...document.querySelectorAll('#plList .pl-f-t')].pop(); if(t){ t.focus(); t.scrollIntoView({block:'center'}); } };
+  $('plLocal').onclick=async()=>{ const msg=$('plMsg');
+    if(!P.items.length && !P.fecha && !P.numero){ msg.style.color='var(--crimson)'; msg.textContent='El entrenamiento está vacío.'; return; }
+    try{ await locSavePlan(P); msg.style.color='#36C9B0'; msg.textContent='✓ Guardado en este dispositivo. Lo tienes en «Mis entrenamientos».'; }catch(e){ msg.style.color='var(--crimson)'; msg.textContent=locErr(e); } };
+  div.querySelector('#plBkBar').appendChild(locBackupBar());
   $('plAddBtn').onclick=add; $('plAddIn').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } };
   $('plPdf').onclick=()=>plPrint();
   $('plNew').onclick=()=>{ state.plan=plNew(); render(); };
@@ -5613,7 +5737,7 @@ function screenPlanner(){
     const msg=$('plMsg'); const col=await plCol().catch(()=>null);
     if(!col){ msg.style.color='var(--crimson)'; msg.textContent='Sin conexión con la base de datos.'; return; }
     if(!P.fecha && !P.numero){ msg.style.color='var(--crimson)'; msg.textContent='Pon al menos la fecha o el nº de entrenamiento.'; return; }
-    const data={fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(i=>({num:i.num,min:Number(i.min)||0,titulo:String(i.titulo||'')})),actualizado:new Date().toISOString()};
+    const data={fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:new Date().toISOString()};
     msg.style.color='var(--ink-dim)'; msg.textContent='Guardando…';
     try{ const ref=P.id? col.doc(P.id) : col.doc(); await ref.set(data); P.id=ref.id; msg.style.color='#36C9B0'; msg.textContent='✓ Planificación guardada.'; }
     catch(err){ msg.style.color='var(--crimson)'; msg.textContent=miSaveError(err).replace(' Tu borrador sigue en este navegador.',''); }
@@ -5623,21 +5747,33 @@ function screenPlanner(){
 }
 function plFillList(){
   const box=document.getElementById('plList'); if(!box) return; const P=state.plan; box.innerHTML='';
-  if(!P.items.length){ box.innerHTML='<div class="bk-note" style="margin-top:14px;">Todavía no hay ejercicios en esta sesión. Escribe su número arriba (lo ves como «Nº» en el Banco de ejercicios).</div>'; return; }
+  if(!P.items.length){ box.innerHTML='<div class="bk-note" style="margin-top:14px;">Todavía no hay nada en esta sesión. Añade ejercicios por su número (Nº del banco o M1, M2… de este dispositivo) o un bloque libre como calentamiento o vuelta a la calma.</div>'; return; }
   let acc=0;
   P.items.forEach((it,i)=>{
-    const x=plFind(it.num); const row=document.createElement('div'); row.className='pl-row';
+    const row=document.createElement('div'); row.className='pl-row';
     const start=plAddMin(P.hora,acc); const end=plAddMin(P.hora,acc+(Number(it.min)||0)); acc+=Number(it.min)||0;
-    const pz=pzAny(x);
-    row.innerHTML=`<div class="pl-ord">${i+1}</div>
+    const ctl=`<div class="pl-ctl"><label class="bk-meta" style="margin:0;">Minutos</label><input class="bk-in pl-min" type="number" min="0" value="${Number(it.min)||0}">
+        <div class="pl-mv"><button class="pl-btn" title="Subir">↑</button><button class="pl-btn" title="Bajar">↓</button><button class="pl-btn" title="Quitar">✕</button></div></div>`;
+    if(it.libre){
+      row.classList.add('libre');
+      row.innerHTML=`<div class="pl-ord">${i+1}</div><div class="pl-mini pl-free">📝<div class="bk-meta">Bloque libre</div></div>
+        <div class="pl-txt"><input class="bk-in pl-f-t" list="plFreeList" maxlength="120" placeholder="Título (p. ej. Calentamiento, Vuelta a la calma)">
+        <input class="bk-in pl-f-o" maxlength="200" placeholder="Objetivo (opcional)" style="margin-top:6px;">
+        <textarea class="bk-in pl-f-d" rows="2" placeholder="Descripción o enunciado (opcional)" style="margin-top:6px;"></textarea>
+        ${start?`<div class="bk-meta" style="margin-top:6px;">🕒 ${start} – ${end}</div>`:''}</div>${ctl}`;
+      const t=row.querySelector('.pl-f-t'), o=row.querySelector('.pl-f-o'), d=row.querySelector('.pl-f-d');
+      t.value=it.titulo||''; o.value=it.objetivo||''; d.value=it.desc||'';
+      t.oninput=()=>{ it.titulo=t.value; }; o.oninput=()=>{ it.objetivo=o.value; }; d.oninput=()=>{ it.desc=d.value; };
+    } else {
+      const x=plFind(it.num); const pz=pzAny(x);
+      row.innerHTML=`<div class="pl-ord">${i+1}</div>
       <div class="pl-mini">${pz||'<div class="bk-meta">Sin pizarra</div>'}</div>
-      <div class="pl-txt"><h3>${bkEsc(plLabel(it.num))} · ${bkEsc(x?x.titulo:(it.titulo||'')+' (ya no existe)')}</h3>
+      <div class="pl-txt"><h3>${bkEsc(plLabel(it.num))} · ${bkEsc(x?x.titulo:(it.titulo||'')+' (ya no existe)')}${x&&x._local?' <span class="bk-tag" style="border-color:#36C9B0;color:#36C9B0;">en este dispositivo</span>':''}</h3>
         ${x?`<div class="bk-tags">${(x.categorias||[]).map(c=>`<span class="bk-tag c">${bkEsc(c)}</span>`).join('')}${x.nivel?`<span class="bk-tag">${bkEsc(x.nivel)}</span>`:''}</div>
         <p>${bkEsc(plTrunc(x.objetivo,190))}</p>`:''}
-        ${start?`<div class="bk-meta" style="margin-top:6px;">🕒 ${start} – ${end}</div>`:''}</div>
-      <div class="pl-ctl"><label class="bk-meta" style="margin:0;">Minutos</label><input class="bk-in" type="number" min="0" value="${Number(it.min)||0}">
-        <div class="pl-mv"><button class="pl-btn" title="Subir">↑</button><button class="pl-btn" title="Bajar">↓</button><button class="pl-btn" title="Quitar">✕</button></div></div>`;
-    const inp=row.querySelector('input'); inp.onchange=()=>{ it.min=Math.max(0,Number(inp.value)||0); plFillList(); };
+        ${start?`<div class="bk-meta" style="margin-top:6px;">🕒 ${start} – ${end}</div>`:''}</div>${ctl}`;
+    }
+    const inp=row.querySelector('.pl-min'); inp.onchange=()=>{ it.min=Math.max(0,Number(inp.value)||0); plFillList(); };
     const [up,dn,rm]=row.querySelectorAll('.pl-mv button');
     up.onclick=()=>{ if(i>0){ [P.items[i-1],P.items[i]]=[P.items[i],P.items[i-1]]; plFillList(); } };
     dn.onclick=()=>{ if(i<P.items.length-1){ [P.items[i+1],P.items[i]]=[P.items[i],P.items[i+1]]; plFillList(); } };
@@ -5649,44 +5785,54 @@ function plFillList(){
   tot.innerHTML=`⏱ Tiempo asignado: <b>${acc} min</b>${dur?` de ${dur} min · ${over?`<span style="color:var(--crimson);font-weight:700;">te pasas ${-left} min</span>`:left?`quedan ${left} min libres`:'<span style="color:#36C9B0;font-weight:700;">cuadra exacto</span>'}`:''}`;
   box.appendChild(tot);
 }
+function plSavedRow(p,onOpen,onDel){
+  const it=document.createElement('div'); it.className='it';
+  const t=document.createElement('span'); t.textContent=`${p.numero?'Entrenamiento nº '+p.numero:'Entrenamiento'} · ${p.fecha?plFmtDate(p.fecha):'sin fecha'}${p.hora?' · '+p.hora:''} · ${(p.items||[]).length} bloques`;
+  const btns=document.createElement('span'); btns.style.display='flex'; btns.style.gap='6px';
+  btns.appendChild(miButton('Abrir','pl-btn',onOpen));
+  const del=miButton('Borrar','pl-btn',async b=>{ if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='¿Seguro?'; return; } try{ await onDel(); }catch(e){ b.textContent='Error'; } }); del.style.color='var(--crimson)'; btns.appendChild(del);
+  it.appendChild(t); it.appendChild(btns); return it;
+}
+const plSortSaved=list=>list.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
+const plOpen=(p,extra)=>{ state.plan=Object.assign({fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>Object.assign({},i))},extra); render(); window.scrollTo(0,0); };
 function plRefreshSaved(){
+  const lbox=document.getElementById('plLocalSaved');
+  if(lbox){ lbox.innerHTML='';
+    if(!LOC.ready) lbox.innerHTML='<div class="bk-meta">Cargando…</div>';
+    else if(!LOC.planes.length) lbox.innerHTML='<div class="bk-meta">Aún no has guardado ningún entrenamiento en este dispositivo.</div>';
+    else plSortSaved(LOC.planes).forEach(p=>lbox.appendChild(plSavedRow(p,()=>plOpen(p,{id:null,localId:p.id}),()=>locDelPlan(p.id))));
+  }
   const box=document.getElementById('plSaved'); if(!box) return; box.innerHTML='';
-  if(PLANS.status==='nodb'){ box.innerHTML='<div class="bk-meta">Las planificaciones se guardan al abrir la app desde claude.ai.</div>'; return; }
+  const sec=document.getElementById('plCloudSec'), sb=document.getElementById('plSave');
+  const off=PLANS.status==='nodb'; if(sec) sec.style.display=off?'none':''; if(sb) sb.style.display=off?'none':'';
+  if(off) return;
   if(PLANS.status==='loading'){ box.innerHTML='<div class="bk-meta">Cargando…</div>'; return; }
   if(PLANS.status==='error'){ box.innerHTML='<div class="bk-meta">No se han podido leer tus planificaciones.</div>'; return; }
-  if(!PLANS.items.length){ box.innerHTML='<div class="bk-meta">Aún no has guardado ninguna.</div>'; return; }
-  PLANS.items.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.actualizado||'').localeCompare(String(a.actualizado||''))).forEach(p=>{
-    const it=document.createElement('div'); it.className='it';
-    const t=document.createElement('span'); t.textContent=`${p.numero?'Entrenamiento nº '+p.numero:'Entrenamiento'} · ${p.fecha?plFmtDate(p.fecha):'sin fecha'}${p.hora?' · '+p.hora:''} · ${(p.items||[]).length} ejercicios`;
-    const btns=document.createElement('span'); btns.style.display='flex'; btns.style.gap='6px';
-    const op=document.createElement('button'); op.className='pl-btn'; op.textContent='Abrir';
-    op.onclick=()=>{ state.plan={id:p.id,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>({num:i.num,min:i.min,titulo:i.titulo}))}; render(); window.scrollTo(0,0); };
-    const del=document.createElement('button'); del.className='pl-btn'; del.textContent='Borrar'; del.style.color='var(--crimson)';
-    del.onclick=async()=>{ if(del.dataset.sure!=='1'){ del.dataset.sure='1'; del.textContent='¿Seguro?'; return; }
-      try{ await (await plCol()).doc(p.id).delete(); if(state.plan&&state.plan.id===p.id) state.plan.id=null; }catch(e){ del.textContent='Error'; } };
-    btns.appendChild(op); btns.appendChild(del); it.appendChild(t); it.appendChild(btns); box.appendChild(it);
-  });
+  if(!PLANS.items.length){ box.innerHTML='<div class="bk-meta">Aún no has guardado ninguna en tu cuenta.</div>'; return; }
+  plSortSaved(PLANS.items).forEach(p=>box.appendChild(plSavedRow(p,()=>plOpen(p,{id:p.id,localId:null}),async()=>{ await (await plCol()).doc(p.id).delete(); if(state.plan&&state.plan.id===p.id) state.plan.id=null; })));
 }
 function plPrint(){
   const P=state.plan; let host=document.getElementById('plPrintHost');
   if(!host){ host=document.createElement('div'); host.id='plPrintHost'; document.getElementById('app').appendChild(host); }
   let acc=0;
-  const rows=P.items.map((it,i)=>{ const x=plFind(it.num); const m=Number(it.min)||0; const st=plAddMin(P.hora,acc), en=plAddMin(P.hora,acc+m); acc+=m;
-    const pz=pzAny(x);
+  const rows=P.items.map((it,i)=>{ const m=Number(it.min)||0; const st=plAddMin(P.hora,acc), en=plAddMin(P.hora,acc+m); acc+=m;
+    const tm=`<div class="tm">${m}'${st?`<small>${st}–${en}</small>`:''}</div>`;
+    if(it.libre) return `<div class="ex"><div class="free">📝</div><div><h3>${i+1}. ${bkEsc(it.titulo||'Bloque libre')}</h3>${it.objetivo?`<p><b>Objetivo:</b> ${bkEsc(it.objetivo)}</p>`:''}${it.desc?`<p>${bkEsc(it.desc)}</p>`:''}</div>${tm}</div>`;
+    const x=plFind(it.num); const pz=pzAny(x);
     return `<div class="ex"><div>${pz}</div><div><h3>${i+1}. ${bkEsc(plLabel(it.num))} · ${bkEsc(x?x.titulo:it.titulo||'')}</h3>
       ${x?`<div class="tags">${bkEsc((x.categorias||[]).join(' · '))}${x.nivel?' · '+bkEsc(x.nivel):''}${x.material?' · Material: '+bkEsc(x.material):''}</div>
-      ${x.objetivo?`<p><b>Objetivo:</b> ${bkEsc(plTrunc(x.objetivo,230))}</p>`:''}${x.desarrollo?`<p><b>Desarrollo:</b> ${bkEsc(plTrunc(x.desarrollo,330))}</p>`:''}`:''}</div>
-      <div class="tm">${m}'${st?`<small>${st}–${en}</small>`:''}</div></div>`; }).join('');
+      ${x.objetivo?`<p><b>Objetivo:</b> ${bkEsc(plTrunc(x.objetivo,230))}</p>`:''}${x.desarrollo?`<p><b>Desarrollo:</b> ${bkEsc(plTrunc(x.desarrollo,330))}</p>`:''}`:''}</div>${tm}</div>`; }).join('');
   const dur=Number(P.duracion)||0;
   host.innerHTML=`<div id="plPrint"><h1>Planificación de entrenamiento${P.numero?' · Sesión nº '+bkEsc(P.numero):''}</h1><p class="sub">Palencia Basket</p>
     <div class="hd"><div><b>Fecha</b>${bkEsc(plFmtDate(P.fecha))||'—'}</div><div><b>Hora</b>${bkEsc(P.hora)||'—'}</div><div><b>Nº entrenamiento</b>${bkEsc(P.numero)||'—'}</div><div><b>Nº jugadores</b>${bkEsc(P.jugadores)||'—'}</div><div><b>Duración</b>${dur?dur+' min':'—'}</div></div>
     ${rows||'<p>Sin ejercicios.</p>'}
-    <div class="foot"><span>Tiempo total de ejercicios: <b>${acc} min</b>${dur?' de '+dur+' min':''}</span><span>Leyenda: ○ atacante · ✕ defensor · ▢ entrenador · ▲ cono · — movimiento · - - pase · ∿ bote · ⊥ bloqueo · ═ tiro</span></div></div>`;
+    <div class="foot"><span>Tiempo total: <b>${acc} min</b>${dur?' de '+dur+' min':''}</span><span>Leyenda: ○ atacante · ✕ defensor · ▢ entrenador · ▲ cono · — movimiento · - - pase · ∿ bote · ⊥ bloqueo · ═ tiro</span></div></div>`;
   document.body.classList.add('pl-printing');
   const done=()=>{ document.body.classList.remove('pl-printing'); window.removeEventListener('afterprint',done); };
   window.addEventListener('afterprint',done);
   Promise.all([...host.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))).then(()=>setTimeout(()=>{ try{ window.print(); }catch(e){} },50));
 }
+
 
 function entrenoBar(){
   const div=document.createElement('div'); div.className='scoreboard'; div.style.borderColor='#e8833a';
