@@ -5334,7 +5334,7 @@ function tbHTML(t){
   if(!window.PizarraFEB){ tbLoad().then(ok=>{ if(ok){ miFill(); mioFill(); if(state.bank==='validar'){ const l=document.getElementById('vaList'); if(l) vaFill(l); } if(state.bank==='ver'||state.bank==='admin') bkRefresh(); if(state.bank==='plan') plFillList(); } }); return '<div class="bk-meta">Cargando pizarra…</div>'; }
   let src=TB.cache.get(t);
   if(!src){ try{ src=window.PizarraFEB.imagen(t,900); TB.cache.set(t,src); }catch(e){ return '<div class="bk-meta">No se puede mostrar esta pizarra.</div>'; } }
-  return `<img class="tb-img${t.pista==='entera'?' full':''}" alt="Pizarra del ejercicio" src="${src}">`;
+  return `<img class="tb-img${/entera$/.test(t.pista||'')?' full':''}" alt="Pizarra del ejercicio" src="${src}">`;
 }
 // Pizarra de cualquier ejercicio: la nueva si es propio, la clásica si es del banco. '' si no tiene.
 function pzAny(x){
