@@ -4993,10 +4993,11 @@ async function locSaveEj(data,id){
   LOC.ej=locMark(list); locRefresh(); return rec;
 }
 async function locDelEj(id){ await locStart(); const list=LOC.ej.filter(x=>x.id!==id).map(locClean); await locPut('ejercicios',list); LOC.ej=locMark(list); locRefresh(); }
-function plItemClean(i){ if(i.rapido){ const o={rapido:true,titulo:String(i.titulo||''),min:Number(i.min)||0}; ['material','objetivo','desarrollo','variantes'].forEach(k=>{ if(String(i[k]||'').trim()) o[k]=String(i[k]).trim(); }); const fs=(Array.isArray(i.fases)?i.fases:[i.tablero]).filter(tbHas); if(fs.length) o.tablero=fs[0]; if(fs.length>1) o.fases=fs; return o; } return i.libre?{libre:true,titulo:String(i.titulo||''),objetivo:String(i.objetivo||''),desc:String(i.desc||''),min:Number(i.min)||0}:{num:i.num,min:Number(i.min)||0,titulo:String(i.titulo||'')}; }
+function plItemClean(i){ const o=plItemClean0(i); const r=String(i&&i.resp||'').trim(); if(r) o.resp=r; return o; }
+function plItemClean0(i){ if(i.rapido){ const o={rapido:true,titulo:String(i.titulo||''),min:Number(i.min)||0}; ['material','objetivo','desarrollo','variantes'].forEach(k=>{ if(String(i[k]||'').trim()) o[k]=String(i[k]).trim(); }); const fs=(Array.isArray(i.fases)?i.fases:[i.tablero]).filter(tbHas); if(fs.length) o.tablero=fs[0]; if(fs.length>1) o.fases=fs; if(!fs.length&&i.pizarra&&Array.isArray(i.pizarra.items)&&i.pizarra.items.length) o.pizarra=i.pizarra; if(i.orig&&i.orig.num) o.orig={num:String(i.orig.num),id:i.orig.id||null}; return o; } return i.libre?{libre:true,titulo:String(i.titulo||''),objetivo:String(i.objetivo||''),desc:String(i.desc||''),min:Number(i.min)||0}:{num:i.num,min:Number(i.min)||0,titulo:String(i.titulo||'')}; }
 async function locSavePlan(P){
   await locStart(); const now=new Date().toISOString(); const list=LOC.planes.slice();
-  const rec={id:P.localId||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:now};
+  const rec={id:P.localId||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:now}; if(P.shareId) rec.shareId=P.shareId;
   const i=list.findIndex(x=>x.id===rec.id); if(i>=0) list[i]=rec; else list.push(rec);
   await locPut('planes',list); LOC.planes=list; P.localId=rec.id; locRefresh(); return rec;
 }
@@ -5155,7 +5156,8 @@ function jspdfLoad(){
 function imgLoad(src){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=rej; i.src=src; }); }
 async function svgToPng(svg,w){
   const s=svg.replace('<svg ','<svg width="'+w+'" ').replace(/style="width:100%;[^"]*"/,'');
-  const img=await imgLoad('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s));
+  const s2=s.replace(/<([a-zA-Z][\w:-]*)(\s[^<>]*?)(\/?)>/g,(all,tag,attrs,sl)=>{ const seen=new Set(); const out=attrs.replace(/\s([\w:-]+)\s*=\s*("[^"]*"|'[^']*')/g,(m0,n)=>{ if(seen.has(n)) return ''; seen.add(n); return m0; }); return '<'+tag+out+sl+'>'; });
+  const img=await imgLoad('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s2));
   const c=document.createElement('canvas'); c.width=img.width||w; c.height=img.height||Math.round(w*0.93); const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
   return {src:c.toDataURL('image/png'), w:c.width, h:c.height};
 }
@@ -5669,6 +5671,12 @@ const PL_CSS=`
 .pl-saved{margin-top:26px;}
 .pl-saved .it{display:flex;gap:8px;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;font-size:14px;}
 #plPrint{display:none;}
+.plv{position:fixed;inset:0;z-index:9999;background:rgba(5,8,14,.86);overflow:auto;padding:0 0 30px;}
+.plv-bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px;background:#111827;border-bottom:1px solid #333;color:#fff;z-index:2;}
+.plv-msg{padding:4px 14px;min-height:0;}
+.plv-page{background:#fff;max-width:794px;margin:14px auto;padding:22px;border-radius:4px;box-shadow:0 6px 30px rgba(0,0,0,.5);}
+.plv #plPrint{display:block;color:#111;font-family:Inter,Arial,sans-serif;}
+@media (max-width:560px){ .plv-page{margin:8px;padding:12px;} .plv #plPrint .ex{grid-template-columns:96px 1fr 44px;gap:8px;} .plv #plPrint .hd{grid-template-columns:repeat(2,1fr);} }
 @media print{
   body.pl-printing #app > *:not(#plPrintHost){display:none !important;}
   body.pl-printing #plPrintHost{display:block !important;}
@@ -5683,6 +5691,7 @@ const PL_CSS=`
 #plPrint .ex h3{font-size:14px;margin:0 0 3px;} #plPrint .ex p{font-size:11.5px;margin:3px 0 0;line-height:1.4;color:#333;}
 #plPrint .ex .tm{text-align:right;font-weight:800;font-size:15px;} #plPrint .ex .tm small{display:block;font-weight:400;font-size:10.5px;color:#555;}
 #plPrint .tags{font-size:10.5px;color:#a6561d;}
+#plPrint .ex .tm small.rs{margin-top:4px;font-weight:700;color:#a6561d;}
 #plPrint .foot{margin-top:10px;font-size:11px;color:#666;display:flex;justify-content:space-between;}
 `;
 // ---- Ejercicio rápido: solo vive dentro del entrenamiento (no va al banco) ----
@@ -5743,17 +5752,21 @@ function screenPlanner(){
   </div>
   <div class="pl-add"><div><label>Nº de ejercicio (banco) o M1, M2… (tuyos)</label><input class="bk-in" id="plAddIn" placeholder="p. ej. 3, 7, M1"></div>
     <button class="pl-btn main" id="plAddBtn">➕ Añadir</button><button class="pl-btn" id="plRapido">⚡ Ejercicio rápido (solo para este entrenamiento)</button><button class="pl-btn" id="plFree">📝 Bloque libre (calentamiento, vuelta a la calma…)</button><span class="bk-meta" id="plAddMsg"></span></div>
-  <datalist id="plFreeList"><option value="Calentamiento"><option value="Vuelta a la calma"><option value="Estiramientos"><option value="Charla inicial"><option value="Partido"><option value="Tiros libres"></datalist>
+  <datalist id="plRespList"></datalist><datalist id="plFreeList"><option value="Calentamiento"><option value="Vuelta a la calma"><option value="Estiramientos"><option value="Charla inicial"><option value="Partido"><option value="Tiros libres"></datalist>
   <div class="bk-meta" style="margin-top:14px;">Mis ejercicios</div><div class="pl-mios" id="plMios"></div>
   <div id="plList"></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;">
-    <button class="pl-btn main" id="plPdf">📄 Exportar a PDF</button>
+    <button class="pl-btn main" id="plView">👁 Ver PDF</button>
+    <button class="pl-btn main" id="plPdf">🖨 Imprimir / descargar PDF</button>
     <button class="pl-btn main" id="plLocal">💾 Guardar en este dispositivo</button>
-    <button class="pl-btn" id="plSave">☁️ Guardar en mi cuenta de Claude</button>
-    <button class="pl-btn" id="plNew">🆕 Nueva</button>
+    <button class="pl-btn main" id="plSend">📤 Enviar a otro entrenador</button>
+    <button class="pl-btn" id="plNew">🆕 Nuevo</button>
     <span class="bk-meta" id="plMsg" style="align-self:center;"></span>
   </div>
-  <div class="pl-saved"><h4 class="mi-h" style="margin-top:0;">📱 Mis entrenamientos (en este dispositivo)</h4><div id="plLocalSaved"></div><div id="plBkBar"></div></div>
+  <div class="pl-saved"><h4 class="mi-h" style="margin-top:0;">📱 Mis entrenamientos (en este dispositivo)</h4>
+  <div class="mi-bar" style="margin:0 0 8px;"><button class="pl-btn main" id="plRecv">📥 Abrir entrenamiento recibido</button><input type="file" id="plRecvIn" style="display:none"><span class="bk-meta" id="plRecvMsg" style="margin:0;"></span></div>
+  <div class="bk-meta" style="margin:0 0 8px;">Para preparar un entrenamiento entre dos: uno lo crea y pulsa «📤 Enviar a otro entrenador» (por WhatsApp o correo). El otro lo abre aquí con «📥 Abrir entrenamiento recibido», añade su parte, pone su nombre en «👤 Responsable» y lo devuelve igual. Al abrir la versión nueva, sustituye a la anterior.</div>
+  <div id="plLocalSaved"></div><div id="plBkBar"></div></div>
   <div class="pl-saved" id="plCloudSec"><h4 class="mi-h" style="margin-top:0;">☁️ Guardados en tu cuenta de Claude</h4><div id="plSaved"></div></div></div>`;
   const $=id=>div.querySelector('#'+id);
   const bind=(id,key)=>{ const el=$(id); el.value=P[key]||''; el.oninput=()=>{ P[key]=el.value; if(key==='duracion'||key==='hora') plFillList(); }; };
@@ -5776,8 +5789,13 @@ function screenPlanner(){
     try{ await locSavePlan(P); msg.style.color='#36C9B0'; msg.textContent='✓ Guardado en este dispositivo. Lo tienes en «Mis entrenamientos».'; }catch(e){ msg.style.color='var(--crimson)'; msg.textContent=locErr(e); } };
   div.querySelector('#plBkBar').appendChild(locBackupBar());
   $('plAddBtn').onclick=add; $('plAddIn').onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); add(); } };
-  $('plPdf').onclick=()=>plPrint();
-  $('plNew').onclick=()=>{ state.plan=plNew(); render(); };
+  $('plView').onclick=()=>plView();
+  $('plSend').onclick=e=>plSend(e.currentTarget,$('plMsg'));
+  $('plRecv').onclick=()=>$('plRecvIn').click();
+  $('plRecvIn').onchange=async()=>{ const inp=$('plRecvIn'), f=inp.files&&inp.files[0]; inp.value=''; if(!f) return; const m=$('plRecvMsg');
+    try{ await plReceive(f); }catch(e){ m.style.color='var(--crimson)'; m.textContent=e&&e.message==='copia'?'Ese archivo es una copia de seguridad: recupérala en «Mis ejercicios» → «Recuperar copia».':e&&e.message==='formato'?'Ese archivo no es un entrenamiento enviado desde la app.':locErr(e); } };
+  $('plPdf').onclick=e=>plDownload(e.currentTarget,$('plMsg'));
+  $('plNew').onclick=e=>{ const b=e.currentTarget; if(P.items.length && b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='¿Empezar uno nuevo? Pulsa otra vez'; setTimeout(()=>{ if(b.isConnected){ b.dataset.sure=''; b.textContent='🆕 Nuevo'; } },4000); return; } state.plan=plNew(); render(); window.scrollTo(0,0); };
   if($('plSave')) $('plSave').onclick=async()=>{
     const msg=$('plMsg'); const col=await plCol().catch(()=>null);
     if(!col){ msg.style.color='var(--crimson)'; msg.textContent='Sin conexión con la base de datos.'; return; }
@@ -5797,7 +5815,8 @@ function plFillList(){
   P.items.forEach((it,i)=>{
     const row=document.createElement('div'); row.className='pl-row';
     const start=plAddMin(P.hora,acc); const end=plAddMin(P.hora,acc+(Number(it.min)||0)); acc+=Number(it.min)||0;
-    const ctl=`<div class="pl-ctl"><label class="bk-meta" style="margin:0;">Minutos</label><input class="bk-in pl-min" type="number" min="0" value="${Number(it.min)||0}">
+    const ctl=`<div class="pl-ctl"><label class="bk-meta" style="margin:0;">👤 Responsable</label><input class="bk-in pl-resp" list="plRespList" maxlength="40" placeholder="Quién lo dirige">
+        <label class="bk-meta" style="margin:0;">Minutos</label><input class="bk-in pl-min" type="number" min="0" value="${Number(it.min)||0}">
         <div class="pl-mv"><button class="pl-btn" title="Subir">↑</button><button class="pl-btn" title="Bajar">↓</button><button class="pl-btn" title="Quitar">✕</button></div></div>`;
     if(it.rapido){
       row.classList.add('rapido'); const pz=pzAny(it);
@@ -5826,6 +5845,8 @@ function plFillList(){
         <p>${bkEsc(plTrunc(x.objetivo,190))}</p>`:''}
         ${start?`<div class="bk-meta" style="margin-top:6px;">🕒 ${start} – ${end}</div>`:''}</div>${ctl}`;
     }
+    const rs=row.querySelector('.pl-resp'); rs.value=it.resp||''; rs.oninput=()=>{ it.resp=rs.value; }; rs.onchange=()=>{ it.resp=rs.value.trim(); plFillList(); };
+    if(plRespOf(it)) row.style.boxShadow='inset 0 0 0 1px '+plRespColor(plRespOf(it));
     const inp=row.querySelector('.pl-min'); inp.onchange=()=>{ it.min=Math.max(0,Number(inp.value)||0); plFillList(); };
     const [up,dn,rm]=row.querySelectorAll('.pl-mv button');
     up.onclick=()=>{ if(i>0){ [P.items[i-1],P.items[i]]=[P.items[i],P.items[i-1]]; plFillList(); } };
@@ -5836,8 +5857,11 @@ function plFillList(){
   const dur=Number(P.duracion)||0; const tot=document.createElement('div'); tot.className='pl-tot';
   const over=dur&&acc>dur, left=dur-acc;
   tot.innerHTML=`⏱ Tiempo asignado: <b>${acc} min</b>${dur?` de ${dur} min · ${over?`<span style="color:var(--crimson);font-weight:700;">te pasas ${-left} min</span>`:left?`quedan ${left} min libres`:'<span style="color:#36C9B0;font-weight:700;">cuadra exacto</span>'}`:''}`;
+  const rep=plReparto(P); if(rep.length) tot.innerHTML+=`<div style="margin-top:6px;">👤 Reparto: ${rep.map(([r,m])=>`<b style="color:${plRespColor(r)}">${bkEsc(r)}</b> ${m} min`).join(' · ')}</div>`;
   box.appendChild(tot);
+  let dl=document.getElementById('plRespList'); if(dl){ const names=new Set(rep.map(r=>r[0])); LOC.planes.forEach(p=>(p.items||[]).forEach(i=>{ if(plRespOf(i)) names.add(plRespOf(i)); })); dl.innerHTML=[...names].map(n=>`<option value="${bkEsc(n)}">`).join(''); }
 }
+function plRespColor(r){ const c=['#e8833a','#36C9B0','#9b8cff','#f2c14e','#ef6f8a','#5aa9ff']; let h=0; for(const ch of r.toLowerCase()) h=(h*31+ch.charCodeAt(0))>>>0; return c[h%c.length]; }
 function plSavedRow(p,onOpen,onDel){
   const it=document.createElement('div'); it.className='it';
   const t=document.createElement('span'); t.textContent=`${p.numero?'Entrenamiento nº '+p.numero:'Entrenamiento'} · ${p.fecha?plFmtDate(p.fecha):'sin fecha'}${p.hora?' · '+p.hora:''} · ${(p.items||[]).length} bloques`;
@@ -5847,7 +5871,7 @@ function plSavedRow(p,onOpen,onDel){
   it.appendChild(t); it.appendChild(btns); return it;
 }
 const plSortSaved=list=>list.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
-const plOpen=(p,extra)=>{ state.plan=Object.assign({fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>Object.assign({},i))},extra); render(); window.scrollTo(0,0); };
+const plOpen=(p,extra)=>{ state.plan=Object.assign({shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>Object.assign({},i))},extra); render(); window.scrollTo(0,0); };
 function plRefreshSaved(){
   const lbox=document.getElementById('plLocalSaved');
   if(lbox){ lbox.innerHTML='';
@@ -5857,19 +5881,17 @@ function plRefreshSaved(){
   }
   const box=document.getElementById('plSaved'); if(!box) return; box.innerHTML='';
   const sec=document.getElementById('plCloudSec'), sb=document.getElementById('plSave');
-  const off=PLANS.status==='nodb'; if(sec) sec.style.display=off?'none':''; if(sb) sb.style.display=off?'none':'';
+  const off=PLANS.status==='nodb'||(PLANS.status!=='loading'&&PLANS.status!=='error'&&!PLANS.items.length); if(sec) sec.style.display=off?'none':''; if(sb) sb.style.display=off?'none':'';
   if(off) return;
   if(PLANS.status==='loading'){ box.innerHTML='<div class="bk-meta">Cargando…</div>'; return; }
   if(PLANS.status==='error'){ box.innerHTML='<div class="bk-meta">No se han podido leer tus entrenamientos.</div>'; return; }
   if(!PLANS.items.length){ box.innerHTML='<div class="bk-meta">Aún no has guardado ninguna en tu cuenta.</div>'; return; }
   plSortSaved(PLANS.items).forEach(p=>box.appendChild(plSavedRow(p,()=>plOpen(p,{id:p.id,localId:null}),async()=>{ await (await plCol()).doc(p.id).delete(); if(state.plan&&state.plan.id===p.id) state.plan.id=null; })));
 }
-function plPrint(){
-  const P=state.plan; let host=document.getElementById('plPrintHost');
-  if(!host){ host=document.createElement('div'); host.id='plPrintHost'; document.getElementById('app').appendChild(host); }
-  let acc=0;
+function plDocHTML(){
+  const P=state.plan; let acc=0;
   const rows=P.items.map((it,i)=>{ const m=Number(it.min)||0; const st=plAddMin(P.hora,acc), en=plAddMin(P.hora,acc+m); acc+=m;
-    const tm=`<div class="tm">${m}'${st?`<small>${st}–${en}</small>`:''}</div>`;
+    const tm=`<div class="tm">${m}'${st?`<small>${st}–${en}</small>`:''}${plRespOf(it)?`<small class="rs">👤 ${bkEsc(plRespOf(it))}</small>`:''}</div>`;
     if(it.rapido){ const pz=pzAny(it); const f=(k,l)=>String(it[k]||'').trim()?`<p><b>${l}:</b> ${bkEsc(it[k]).replace(/\n/g,'<br>')}</p>`:'';
       return `<div class="ex"><div>${pz||''}</div><div><h3>${i+1}. ${bkEsc(it.titulo||'Ejercicio')}</h3>${it.material?`<div class="tags">Material: ${bkEsc(it.material)}</div>`:''}${f('objetivo','Objetivo')}${f('desarrollo','Desarrollo')}${f('variantes','Variantes')}</div>${tm}</div>`; }
     if(it.libre) return `<div class="ex"><div class="free">📝</div><div><h3>${i+1}. ${bkEsc(it.titulo||'Bloque libre')}</h3>${it.objetivo?`<p><b>Objetivo:</b> ${bkEsc(it.objetivo)}</p>`:''}${it.desc?`<p>${bkEsc(it.desc)}</p>`:''}</div>${tm}</div>`;
@@ -5878,10 +5900,142 @@ function plPrint(){
       ${x?`<div class="tags">${bkEsc((x.categorias||[]).join(' · '))}${x.nivel?' · '+bkEsc(x.nivel):''}${x.material?' · Material: '+bkEsc(x.material):''}</div>
       ${x.objetivo?`<p><b>Objetivo:</b> ${bkEsc(plTrunc(x.objetivo,230))}</p>`:''}${x.desarrollo?`<p><b>Desarrollo:</b> ${bkEsc(plTrunc(x.desarrollo,330))}</p>`:''}`:''}</div>${tm}</div>`; }).join('');
   const dur=Number(P.duracion)||0;
-  host.innerHTML=`<div id="plPrint"><h1>Planificación de entrenamiento${P.numero?' · Sesión nº '+bkEsc(P.numero):''}</h1><p class="sub">Palencia Basket</p>
+  return `<div id="plPrint"><h1>Entrenamiento${P.numero?' nº '+bkEsc(P.numero):''}</h1><p class="sub">Palencia Basket</p>
     <div class="hd"><div><b>Fecha</b>${bkEsc(plFmtDate(P.fecha))||'—'}</div><div><b>Hora</b>${bkEsc(P.hora)||'—'}</div><div><b>Nº entrenamiento</b>${bkEsc(P.numero)||'—'}</div><div><b>Nº jugadores</b>${bkEsc(P.jugadores)||'—'}</div><div><b>Duración</b>${dur?dur+' min':'—'}</div></div>
     ${rows||'<p>Sin ejercicios.</p>'}
+    ${plReparto(P).length?`<div class="foot" style="justify-content:flex-start;gap:10px;"><span>👤 Reparto: ${plReparto(P).map(([r,m])=>'<b>'+bkEsc(r)+'</b> '+m+' min').join(' · ')}</span></div>`:''}
     <div class="foot"><span>Tiempo total: <b>${acc} min</b>${dur?' de '+dur+' min':''}</span><span>Leyenda: ○ atacante · ✕ defensor · ▢ entrenador · ▲ cono · — movimiento · - - pase · ∿ bote · ⊥ bloqueo · ═ tiro</span></div></div>`;
+}
+// ---- PDF del entrenamiento (archivo real con jsPDF) y vista previa ----
+function fileSave(blob,name){
+  return (async()=>{
+    const dl=window.claude&&typeof window.claude.use==='function'?await window.claude.use('downloads').catch(()=>null):null;
+    if(dl){ await dl.save({filename:name, data:blob}); return name; }
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return name;
+  })();
+}
+function plFileName(P){ return ('Entrenamiento'+(P.numero?' '+P.numero:'')+(P.fecha?' - '+P.fecha:'')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+'.pdf'; }
+async function plPDF(P){
+  if(!(await jspdfLoad())) throw {code:'pdf_no_disponible'};
+  const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,H=297,M=14,CW=W-2*M; let y=M;
+  const clean=s=>String(s||'').replace(/[^\u0000-\u00FF€–—‘’“”•…]/g,'').trim();
+  const need=h=>{ if(y+h>H-M-6){ doc.addPage(); y=M; return true; } return false; };
+  doc.setFillColor(232,131,58); doc.rect(0,0,W,4,'F');
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text('PALENCIA BASKET · ENTRENAMIENTO',M,y+2); y+=8;
+  doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(20); doc.text(clean('Entrenamiento'+(P.numero?' nº '+P.numero:'')),M,y+5); y+=10;
+  let tot=0; P.items.forEach(i=>tot+=Number(i.min)||0); const dur=Number(P.duracion)||0;
+  const info=[['Fecha',P.fecha?P.fecha.split('-').reverse().join('/'):'—'],['Hora',P.hora||'—'],['Jugadores',P.jugadores||'—'],['Duración',dur?dur+' min':'—'],['Tiempo asignado',tot+' min']];
+  const bw=CW/info.length; doc.setDrawColor(210); doc.setLineWidth(0.3); doc.roundedRect(M,y,CW,13,2,2);
+  info.forEach(([k,v],i)=>{ const x0=M+i*bw+3; doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(120); doc.text(k.toUpperCase(),x0,y+5); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(25); doc.text(doc.splitTextToSize(clean(v),bw-5)[0]||'',x0,y+10.5); });
+  y+=19;
+  const rp=plReparto(P); if(rp.length){ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(166,86,29); doc.text(clean('Reparto: '+rp.map(([r,m])=>r+' '+m+' min').join(' · ')),M,y); y+=6; }
+  const IW=56, TX=M+IW+5, TW=CW-IW-5-20; let acc=0;
+  for(let i=0;i<P.items.length;i++){
+    const it=P.items[i]; const m=Number(it.min)||0; const st=plAddMin(P.hora,acc), en=plAddMin(P.hora,acc+m); acc+=m;
+    let title, meta='', secs=[], src=null;
+    if(it.libre){ title=it.titulo||'Bloque libre'; secs=[['Objetivo',it.objetivo],['Descripción',it.desc]]; }
+    else if(it.rapido){ title=it.titulo||'Ejercicio'; src=it; meta=it.material?'Material: '+it.material:''; secs=[['Objetivo',it.objetivo],['Desarrollo',it.desarrollo],['Variantes',it.variantes]]; }
+    else { const x=plFind(it.num); src=x; title=plLabel(it.num)+' · '+(x?x.titulo:(it.titulo||'')); if(x){ meta=[(x.categorias||[]).join(', '),x.nivel,x.material?'Material: '+x.material:''].filter(Boolean).join(' · '); secs=[['Objetivo',x.objetivo],['Desarrollo',x.desarrollo],['Variantes',x.variantes]]; } }
+    const imgs=src?await exImages(src).catch(()=>[]):[];
+    const dims=imgs.slice(0,3).map(im=>{ let w=IW, h=w*im.h/im.w; if(h>62){ h=62; w=h*im.w/im.h; } return [w,h]; });
+    const imgH=dims.reduce((s,d)=>s+d[1]+(imgs.length>1?5:0),0);
+    doc.setFontSize(9.5); const lines=[]; secs.forEach(([k,v])=>{ v=clean(v); if(!v) return; lines.push({k}); v.split('\n').forEach(par=>doc.splitTextToSize(par,TW).forEach(l=>lines.push({l}))); });
+    doc.setFont('helvetica','bold'); doc.setFontSize(12); const tl=doc.splitTextToSize(clean((i+1)+'. '+title),TW);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); const ml=meta?doc.splitTextToSize(clean(meta),TW):[];
+    const txtH=tl.length*5.4+ml.length*4+lines.length*4.5+2;
+    const blockH=Math.max(imgH,txtH)+6;
+    need(Math.min(blockH,H-2*M-6)); const y0=y, pg0=doc.getNumberOfPages();
+    doc.setDrawColor(232,131,58); doc.setLineWidth(1); doc.line(M,y0,M,y0+Math.min(blockH-3,H-M-6-y0)); doc.setLineWidth(0.3);
+    let iy=y0; dims.forEach((d,j)=>{ if(imgs.length>1){ doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(232,131,58); doc.text('PISTA '+(j+1),M+3,iy+3); iy+=4.5; } doc.addImage(imgs[j].src,'PNG',M+3+(IW-d[0])/2,iy,d[0],d[1]); iy+=d[1]+1; });
+    if(!src){ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(54,150,130); doc.text(it.libre?'BLOQUE LIBRE':'',M+3,y0+5); }
+    doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(25); doc.text(m+"'",W-M,y0+5,{align:'right'});
+    if(st){ doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text(st+'–'+en,W-M,y0+10,{align:'right'}); }
+    if(plRespOf(it)){ doc.setFont('helvetica','bold'); doc.setFontSize(8); doc.setTextColor(166,86,29); doc.splitTextToSize(clean(plRespOf(it)),20).slice(0,2).forEach((l,k)=>doc.text(l,W-M,y0+(st?15:10)+k*3.6,{align:'right'})); }
+    y=y0; doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(20); tl.forEach(l=>{ doc.text(l,TX,y+4.5); y+=5.4; });
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(166,86,29); ml.forEach(l=>{ doc.text(l,TX,y+3.5); y+=4; }); y+=1;
+    lines.forEach(o=>{ if(need(4.5)){} if(o.k){ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(232,131,58); doc.text(o.k.toUpperCase(),TX,y+3.6); } else { doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40); doc.text(o.l,TX,y+3.6); } y+=4.5; });
+    y=(doc.getNumberOfPages()===pg0?Math.max(y,y0+imgH):y)+5; doc.setDrawColor(225); doc.line(M,y-2.5,W-M,y-2.5);
+  }
+  if(!P.items.length){ doc.setFontSize(11); doc.setTextColor(100); doc.text('Sin ejercicios.',M,y+5); }
+  const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(150);
+    doc.text('Palencia Basket · página '+p+' de '+n,M,H-7); doc.text('O atacante · X defensor · E entrenador · — movimiento · - - pase',W-M,H-7,{align:'right'}); }
+  return doc.output('blob');
+}
+async function plDownload(b,msg){
+  const P=state.plan; b.disabled=true; const old=b.textContent; b.textContent='Preparando PDF…';
+  try{ const name=await fileSave(await plPDF(P),plFileName(P)); if(msg){ msg.style.color='#36C9B0'; msg.textContent='✓ PDF descargado: '+name+'. Ábrelo para verlo o imprimirlo.'; } }
+  catch(e){ if(msg){ msg.style.color='var(--crimson)'; msg.textContent=e&&e.code==='declined'?'Descarga cancelada.':'No se ha podido crear el PDF.'; } }
+  b.disabled=false; b.textContent=old;
+}
+// ---- Enviar / recibir un entrenamiento por archivo (WhatsApp, correo…) ----
+const plRespOf=it=>String(it&&it.resp||'').trim();
+function plReparto(P){ const m=new Map(); P.items.forEach(it=>{ const r=plRespOf(it); if(r) m.set(r,(m.get(r)||0)+(Number(it.min)||0)); }); return [...m.entries()]; }
+function plSnap(x){ if(!x) return null; const o={}; ['id','titulo','categorias','nivel','material','duracion','objetivo','desarrollo','variantes','tablero','fases','pizarra'].forEach(k=>{ if(x[k]!=null&&x[k]!=='') o[k]=x[k]; }); return o; }
+function plShareData(P){
+  if(!P.shareId) P.shareId='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const items=P.items.map(it=>{ const o=plItemClean(it); if(!it.libre&&!it.rapido){ const x=plFind(it.num); if(x) o.snap=plSnap(x); } return o; });
+  return {app:'FEB Stats Lab',tipo:'entrenamiento',v:1,enviado:new Date().toISOString(),plan:{shareId:P.shareId,fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items}};
+}
+async function plSend(b,msg){
+  const P=state.plan; const say=(t,ok)=>{ if(msg){ msg.style.color=ok?'#36C9B0':'var(--crimson)'; msg.textContent=t; } };
+  if(!P.items.length){ say('El entrenamiento está vacío.'); return; }
+  b.disabled=true;
+  try{
+    const data=plShareData(P);
+    if(P.localId) await locSavePlan(P).catch(()=>{});
+    const name=plFileName(P).replace(/\.pdf$/,'')+'.json';
+    const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+    let file=null; try{ file=new File([blob],name,{type:'application/json'}); }catch(e){}
+    if(file && navigator.canShare && navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:name,text:'Entrenamiento de Palencia Basket. Ábrelo en la app: Entrenamientos → «📥 Abrir entrenamiento recibido».'}); say('✓ Enviado. Tu compañero lo abre en Entrenamientos → «📥 Abrir entrenamiento recibido».',true); b.disabled=false; return; }
+      catch(e){ if(e&&e.name==='AbortError'){ b.disabled=false; return; } }
+    }
+    await fileSave(blob,name);
+    say('✓ Archivo descargado: '+name+'. Mándalo por WhatsApp o correo; tu compañero lo abre en Entrenamientos → «📥 Abrir entrenamiento recibido».',true);
+  }catch(e){ say(e&&e.code==='declined'?'Descarga cancelada.':'No se ha podido preparar el archivo.'); }
+  b.disabled=false;
+}
+async function plReceive(file){
+  await locStart();
+  let d; try{ d=JSON.parse(await file.text()); }catch(e){ throw new Error('formato'); }
+  if(d&&d.tipo==='copia-dispositivo') throw new Error('copia');
+  if(!d||d.tipo!=='entrenamiento'||!d.plan||!Array.isArray(d.plan.items)) throw new Error('formato');
+  const p=d.plan;
+  const items=p.items.map(it=>{
+    const base={min:Number(it.min)||0}; if(plRespOf(it)) base.resp=plRespOf(it);
+    if(it.libre) return Object.assign(base,{libre:true,titulo:String(it.titulo||''),objetivo:String(it.objetivo||''),desc:String(it.desc||'')});
+    const back=(num,id)=>{ if(/^M\d+$/i.test(num)){ const mine=id&&LOC.ej.find(x=>x.id===id); return mine?Object.assign({},base,{num:mine.num,titulo:mine.titulo}):null; }
+      if(/^P/i.test(num)) return null; const x=plFind(num); return x?Object.assign({},base,{num:x.num,titulo:x.titulo}):null; };
+    if(it.rapido){ if(it.orig&&it.orig.num){ const r=back(String(it.orig.num),it.orig.id); if(r) return r; } const o=Object.assign({},it); delete o.snap; return Object.assign(o,base); }
+    const s=it.snap||{}; const num=String(it.num||'');
+    if(/^M\d+$/i.test(num)){ const mine=s.id&&LOC.ej.find(x=>x.id===s.id); if(mine) return Object.assign(base,{num:mine.num,titulo:mine.titulo}); }
+    else { const x=plFind(it.num); if(x && String(x.titulo)===String(s.titulo||x.titulo)) return Object.assign(base,{num:x.num,titulo:x.titulo}); }
+    const r={rapido:true,titulo:(/^M\d+$/i.test(num)||!num?'':'Nº '+num+' · ')+String(s.titulo||it.titulo||'Ejercicio')}; if(num) r.orig={num,id:s.id||null};
+    ['material','objetivo','desarrollo','variantes','tablero','fases','pizarra'].forEach(k=>{ if(s[k]!=null&&s[k]!=='') r[k]=s[k]; });
+    if(!r.material&&s.duracion){} return Object.assign(r,base);
+  });
+  const prev=p.shareId&&LOC.planes.find(x=>x.shareId===p.shareId);
+  state.plan={id:null,localId:prev?prev.id:null,shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items};
+  await locSavePlan(state.plan);
+  state.plMsg='✓ Entrenamiento recibido y guardado en este dispositivo'+(prev?' (ha sustituido a tu versión anterior de este mismo entrenamiento)':'')+'. Añade tu parte y vuelve a enviarlo.';
+  render(); window.scrollTo(0,0);
+}
+function plView(){
+  const host=document.getElementById('plPrintHost'); if(host) host.innerHTML='';
+  const ov=document.createElement('div'); ov.className='plv';
+  ov.innerHTML=`<div class="plv-bar"><b>Vista previa del PDF</b><span style="flex:1"></span><button class="pl-btn main" id="plvDl">⬇️ Descargar PDF</button><button class="pl-btn" id="plvPrint">🖨 Imprimir</button><button class="pl-btn" id="plvX">✕ Cerrar</button></div><div class="plv-msg bk-meta" id="plvMsg"></div><div class="plv-page">${plDocHTML()}</div>`;
+  document.body.appendChild(ov); document.body.style.overflow='hidden';
+  const close=()=>{ ov.remove(); document.body.style.overflow=''; document.removeEventListener('keydown',esc); };
+  const esc=e=>{ if(e.key==='Escape') close(); }; document.addEventListener('keydown',esc);
+  ov.querySelector('#plvX').onclick=close;
+  ov.querySelector('#plvDl').onclick=e=>plDownload(e.currentTarget,ov.querySelector('#plvMsg'));
+  ov.querySelector('#plvPrint').onclick=()=>{ close(); plPrint(); };
+}
+function plPrint(){
+  let host=document.getElementById('plPrintHost');
+  if(!host){ host=document.createElement('div'); host.id='plPrintHost'; document.getElementById('app').appendChild(host); }
+  host.innerHTML=plDocHTML();
   document.body.classList.add('pl-printing');
   const done=()=>{ document.body.classList.remove('pl-printing'); window.removeEventListener('afterprint',done); };
   window.addEventListener('afterprint',done);
