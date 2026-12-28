@@ -5012,7 +5012,7 @@ function bkFillList(list){
 // ================= GUARDADO EN ESTE DISPOSITIVO =================
 // Ejercicios (códigos M1, M2…) y entrenamientos guardados en el navegador de este dispositivo
 // (IndexedDB; si no está disponible, localStorage). No se comparten ni se sincronizan.
-const LOC={ready:false, ej:[], planes:[], mov:[], next:1, started:false, p:null, _db:null};
+const LOC={ready:false, ej:[], planes:[], mov:[], eq:[], eqCur:'', next:1, started:false, p:null, _db:null};
 function locIDB(){
   if(LOC._db) return LOC._db;
   LOC._db=new Promise(res=>{ try{ const r=indexedDB.open('febStatsLocal',1); r.onupgradeneeded=()=>r.result.createObjectStore('kv'); r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); }catch(e){ res(null); } });
@@ -5033,7 +5033,7 @@ const locMark=list=>list.map(x=>Object.assign({},x,{_local:true}));
 const locNum=x=>Number(String(x&&x.num||'').replace(/^M/i,''))||0;
 function locStart(){
   if(LOC.started) return LOC.p; LOC.started=true;
-  LOC.p=Promise.all([locGet('ejercicios'),locGet('planes'),locGet('mNext'),locGet('movimientos')]).then(([e,p,n,mv])=>{ LOC.mov=Array.isArray(mv)?mv:[];
+  LOC.p=Promise.all([locGet('ejercicios'),locGet('planes'),locGet('mNext'),locGet('movimientos'),locGet('equipos'),locGet('equipoActual')]).then(([e,p,n,mv,eq,ec])=>{ LOC.mov=Array.isArray(mv)?mv:[]; LOC.eq=Array.isArray(eq)?eq:[]; LOC.eqCur=LOC.eq.some(x=>x.id===ec)?ec:(ec===''&&LOC.eq.length>1?'':(LOC.eq[0]?LOC.eq[0].id:'')); if(state.plan&&state.plan.equipo===undefined&&!state.plan.localId) state.plan.equipo=LOC.eqCur||'';
     LOC.ej=locMark(Array.isArray(e)?e:[]); LOC.planes=Array.isArray(p)?p:[];
     LOC.next=Math.max(Number(n)||1,...LOC.ej.map(x=>locNum(x)+1),1); LOC.ready=true; locRefresh();
   }).catch(()=>{ LOC.ready=true; locRefresh(); });
@@ -5060,7 +5060,7 @@ function plItemClean(i){ const o=plItemClean0(i); const r=String(i&&i.resp||'').
 function plItemClean0(i){ if(i.rapido){ const o={rapido:true,titulo:String(i.titulo||''),min:Number(i.min)||0}; ['material','objetivo','desarrollo','variantes'].forEach(k=>{ if(String(i[k]||'').trim()) o[k]=String(i[k]).trim(); }); const fs=(Array.isArray(i.fases)?i.fases:[i.tablero]).filter(tbHas); if(fs.length) o.tablero=fs[0]; if(fs.length>1) o.fases=fs; if(!fs.length&&i.pizarra&&Array.isArray(i.pizarra.items)&&i.pizarra.items.length) o.pizarra=i.pizarra; if(i.orig&&i.orig.num) o.orig={num:String(i.orig.num),id:i.orig.id||null}; return o; } return i.libre?{libre:true,titulo:String(i.titulo||''),objetivo:String(i.objetivo||''),desc:String(i.desc||''),min:Number(i.min)||0}:{num:i.num,min:Number(i.min)||0,titulo:String(i.titulo||'')}; }
 async function locSavePlan(P){
   await locStart(); const now=new Date().toISOString(); const list=LOC.planes.slice();
-  const rec={id:P.localId||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:now}; if(P.shareId) rec.shareId=P.shareId;
+  const rec={id:P.localId||('l'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items:P.items.map(plItemClean),actualizado:now,equipo:P.equipo||''}; if(P.shareId) rec.shareId=P.shareId;
   const i=list.findIndex(x=>x.id===rec.id); if(i>=0) list[i]=rec; else list.push(rec);
   await locPut('planes',list); LOC.planes=list; P.localId=rec.id; locRefresh(); return rec;
 }
@@ -5068,11 +5068,11 @@ async function locDelPlan(id){ await locStart(); const list=LOC.planes.filter(x=
 // ---- Copia de seguridad (archivo .json) ----
 async function locBackup(){
   await locStart();
-  const blob=new Blob([JSON.stringify({app:'FEB Stats Lab',tipo:'copia-dispositivo',v:1,fecha:new Date().toISOString(),mNext:LOC.next,ejercicios:LOC.ej.map(locClean),planes:LOC.planes,movimientos:LOC.mov},null,1)],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'FEB Stats Lab',tipo:'copia-dispositivo',v:1,fecha:new Date().toISOString(),mNext:LOC.next,ejercicios:LOC.ej.map(locClean),planes:LOC.planes,movimientos:LOC.mov,equipos:LOC.eq},null,1)],{type:'application/json'});
   const name='Copia Palencia Basket '+new Date().toISOString().slice(0,10)+'.json';
   const dl=window.claude&&typeof window.claude.use==='function'?await window.claude.use('downloads').catch(()=>null):null;
-  if(dl){ await dl.save({filename:name,data:blob}); return name; }
-  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); return name;
+  if(dl){ await dl.save({filename:name,data:blob}); bkCfgSet({ultima:Date.now()}); return name; }
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },4000); bkCfgSet({ultima:Date.now()}); return name;
 }
 async function locRestore(file){
   await locStart();
@@ -5088,6 +5088,7 @@ async function locRestore(file){
   const mvl=LOC.mov.slice(), mvId=Object.fromEntries(mvl.map((x,i)=>[x.id,i])); let nM=0;
   for(const v of (Array.isArray(d.movimientos)?d.movimientos:[])){ if(!v||!v.id) continue; if(v.id in mvId){ if(String(v.actualizado||'')>String(mvl[mvId[v.id]].actualizado||'')){ mvl[mvId[v.id]]=v; nM++; } } else { mvl.push(v); nM++; } }
   await locPut('movimientos',mvl); LOC.mov=mvl;
+  if(Array.isArray(d.equipos)){ const eqs=LOC.eq.slice(); d.equipos.forEach(e=>{ if(e&&e.id&&!eqs.some(x=>x.id===e.id)) eqs.push({id:e.id,nombre:String(e.nombre||'Equipo')}); }); LOC.eq=eqs; if(!LOC.eqCur&&eqs.length===1) LOC.eqCur=eqs[0].id; await eqSaveAll(); }
   LOC.next=Math.max(LOC.next,Number(d.mNext)||1,...ej.map(y=>locNum(y)+1));
   await locPut('ejercicios',ej); await locPut('planes',pl); await locPut('mNext',LOC.next);
   LOC.ej=locMark(ej); LOC.planes=pl; locRefresh(); return {nE,nP,nM};
@@ -5596,6 +5597,13 @@ const MI_CSS=`
 .pl-free{font-size:34px;text-align:center;line-height:1.1;}
 .pl-row.libre{border-left-color:#36C9B0;}
 .pl-row.rapido{border-left-color:#9b8cff;}
+.eq-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-left:3px solid #36C9B0;border-radius:10px;padding:8px 12px;margin:10px 0;background:var(--panel);}
+.eq-lab{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#36C9B0;}
+.eq-own{display:flex;gap:8px;align-items:center;margin:8px 0;}
+.ent-av{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;background:var(--panel);font-size:14px;line-height:1.45;}
+.ent-av.warn{border-color:#F2A93B;background:rgba(242,169,59,.10);}
+.ent-av.info>summary{cursor:pointer;}
+.ent-av p{margin:8px 0;} .ent-av ul{margin:4px 0 8px;padding-left:20px;}
 .pl-month{border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:0 0 8px;}
 .pl-month>summary{cursor:pointer;padding:6px 0;font-weight:600;color:#e8833a;}
 .pl-txt p b{color:var(--ink);}
@@ -5706,7 +5714,7 @@ function plStart(){
       err=>{ if(PLANS.mode!==mode) return; PLANS.status='error'; plRefreshSaved(); });
   }).catch(()=>{ if(PLANS.mode===mode){ PLANS.status='nodb'; plRefreshSaved(); } });
 }
-function plNew(){ return {id:null, fecha:'', hora:'', numero:'', jugadores:'', duracion:'', items:[]}; }
+function plNew(){ return {id:null, fecha:'', hora:'', numero:'', jugadores:'', duracion:'', items:[], equipo:(typeof LOC!=='undefined'&&LOC.eqCur)||''}; }
 function plAddOne(x){ const P=state.plan||(state.plan=plNew()); P.items.push({num:x.num, min:Number(String(x.duracion||'').match(/\d+/)||10), titulo:x.titulo}); }
 function plFillMios(){
   const box=document.getElementById('plMios'); if(!box) return; box.innerHTML=''; favStart();
@@ -5765,10 +5773,168 @@ const PL_CSS=`
 #plPrint .ex .tm small.rs{margin-top:4px;font-weight:700;color:#a6561d;}
 #plPrint .foot{margin-top:10px;font-size:11px;color:#666;display:flex;justify-content:space-between;}
 `;
+// ================= ANIMACIÓN DE MOVIMIENTOS (se genera solo al pulsar ▶) =================
+const AN={raf:0};
+const anClone=o=>JSON.parse(JSON.stringify(o));
+const anD=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const anLerp=(a,b,u)=>({x:a.x+(b.x-a.x)*u,y:a.y+(b.y-a.y)*u});
+const anEase=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+function anPath(pr){ // devuelve f(u) del recorrido de una flecha
+  const s=pr.start,e=pr.end;
+  if(pr.kind==='curved'){ const dx=e.x-s.x,dy=e.y-s.y,L=Math.hypot(dx,dy)||1;
+    let o; if(typeof pr.curveOffset==='number') o=pr.curveOffset; else if(pr.controlPoint){ const m={x:(s.x+e.x)/2,y:(s.y+e.y)/2}; o=(pr.controlPoint.x-m.x)*(-dy/L)+(pr.controlPoint.y-m.y)*(dx/L); } else o=(pr.curveDir===-1?-1:1)*L*.18;
+    const c={x:(s.x+e.x)/2-dy/L*o,y:(s.y+e.y)/2+dx/L*o};
+    return u=>({x:(1-u)*(1-u)*s.x+2*(1-u)*u*c.x+u*u*e.x,y:(1-u)*(1-u)*s.y+2*(1-u)*u*c.y+u*u*e.y}); }
+  return u=>anLerp(s,e,u);
+}
+const anKey=o=>o.type==='player'?'p:'+(o.props&&o.props.groupId||'')+':'+(o.props&&o.props.label||o.id):o.type==='equipment'&&o.props&&o.props.kind==='basketball'?'ball':null;
+function anStep(t){
+  const ob=t.objetos||{byId:{},order:[]}; const by=ob.byId||{};
+  const players=Object.values(by).filter(o=>o.type==='player');
+  const ballObj=Object.values(by).find(o=>o.type==='equipment'&&o.props&&o.props.kind==='basketball');
+  const near=(pt,max)=>{ let best=null,bd=max; players.forEach(p=>{ const d=anD(p.position,pt); if(d<bd){ bd=d; best=p; } }); return best; };
+  const acts=[]; const arrows=Object.values(by).filter(o=>o.type==='arrow'&&o.props&&o.props.start&&o.props.end);
+  arrows.forEach(a=>{ const pr=a.props, f=anPath(pr);
+    if(pr.endHead==='none') return; // línea simple: no es acción
+    if(pr.marca==='#'){ acts.push({k:'pase',f,t0:.1,t1:.4,arrow:a.id,mano:true}); return; }
+    if(pr.lineStyle==='dashed'){ acts.push({k:'pase',f,t0:0,t1:.42,arrow:a.id}); return; }
+    if(pr.kind==='double'){ acts.push({k:'tiro',f,t0:.45,t1:.85,arrow:a.id}); return; }
+    const pl=near(pr.start,46); if(!pl) return;
+    if(pr.kind==='wavy') acts.push({k:'bote',pid:pl.id,f,t0:0,t1:.6,arrow:a.id});
+    else if(pr.endHead==='bar') acts.push({k:'bloqueo',pid:pl.id,f,t0:.05,t1:.55,arrow:a.id});
+    else acts.push({k:'mov',pid:pl.id,f,t0:.32,t1:1,arrow:a.id});
+  });
+  // si hay bote y luego pase desde el final del bote, el pase va después
+  acts.filter(x=>x.k==='pase').forEach(ps=>{ const st=ps.f(0); if(acts.some(b=>b.k==='bote'&&anD(b.f(1),st)<46)){ ps.t0=.6; ps.t1=.95; acts.filter(m=>m.k==='mov').forEach(m=>{ m.t0=Math.max(m.t0,.35); }); } });
+  // quién lleva el balón al empezar
+  let holder=null; if(ballObj){ const h=near(ballObj.position,40); if(h) holder={pid:h.id,off:{x:ballObj.position.x-h.position.x,y:ballObj.position.y-h.position.y}}; }
+  else { const firstPass=acts.filter(x=>x.k==='pase').sort((a,b)=>a.t0-b.t0)[0]; const bote=acts.find(x=>x.k==='bote'); const src=bote?players.find(p=>p.id===bote.pid):firstPass?near(firstPass.f(0),46):null; if(src) holder={pid:src.id,off:{x:9,y:-9}}; }
+  return {t,acts,ballObj,holder,arrowIds:arrows.map(a=>a.id)};
+}
+function anState(S,u){ // posiciones de jugadores y balón en el instante u (0..1) de las acciones
+  const by=S.t.objetos.byId; const pos={}; Object.values(by).forEach(o=>{ if(o.type==='player') pos[o.id]=o.position; });
+  S.acts.forEach(a=>{ if(!a.pid) return; const v=u<=a.t0?0:u>=a.t1?1:anEase((u-a.t0)/(a.t1-a.t0)); pos[a.pid]=a.f(v); });
+  let ball=null, holder=S.holder?{...S.holder}:null;
+  const passes=S.acts.filter(a=>a.k==='pase'||a.k==='tiro').sort((a,b)=>a.t0-b.t0);
+  let inAir=null;
+  for(const ps of passes){ if(u<ps.t0) break; if(u<=ps.t1){ inAir=ps; break; }
+    // pase completado: el balón pasa al jugador más cercano al final
+    const end=ps.f(1); let best=null,bd=60; Object.keys(pos).forEach(id=>{ const d=anD(pos[id],end); if(d<bd){ bd=d; best=id; } });
+    holder=best&&ps.k==='pase'?{pid:best,off:{x:9,y:-9}}:{fixed:end}; }
+  if(inAir){ const v=(u-inAir.t0)/(inAir.t1-inAir.t0); const p=inAir.f(anEase(v)); ball=inAir.k==='tiro'?{x:p.x,y:p.y-Math.sin(Math.PI*v)*30}:p; }
+  else if(holder&&holder.pid&&pos[holder.pid]) ball={x:pos[holder.pid].x+holder.off.x,y:pos[holder.pid].y+holder.off.y};
+  else if(holder&&holder.fixed) ball=holder.fixed;
+  else if(S.ballObj) ball=S.ballObj.position;
+  return {pos,ball};
+}
+function anBoard(S,st,opts){ // construye el tablero de un fotograma
+  const t=S.t; const by={}; const order=[];
+  (t.objetos.order||Object.keys(t.objetos.byId)).forEach(id=>{ const o=t.objetos.byId[id]; if(!o) return;
+    if(o.type==='arrow' && opts.noArrows) return;
+    if(o.type==='arrow' && opts.doneArrows && opts.doneArrows.has(id)) return;
+    if(o.type==='equipment'&&o.props&&o.props.kind==='basketball') return;
+    if(o.type==='player'&&st.pos[o.id]){ by[id]=Object.assign({},o,{position:st.pos[o.id]}); } else by[id]=o; order.push(id); });
+  if(st.ball){ const b=S.ballObj?Object.assign({},S.ballObj,{position:st.ball}):{id:'__ball',type:'equipment',position:st.ball,rotation:0,size:{width:12,height:12},props:{kind:'basketball',color:'#e8833a'}}; by[b.id]=b; order.push(b.id); }
+  return Object.assign({},t,{objetos:{byId:by,order}});
+}
+function anOpen(mv){
+  const fases=(mv.fases||[]).filter(tbHas); if(!fases.length) return;
+  anClose();
+  const ov=document.createElement('div'); ov.className='an-ov'; ov.id='anOv';
+  ov.innerHTML=`<div class="an-box" role="dialog" aria-label="Animación del movimiento"><div class="an-head"><b>▶ ${bkEsc(mv.nombre||'Movimiento')}</b><span style="flex:1"></span><button class="pl-btn" id="anX" aria-label="Cerrar">✕</button></div>
+    <div class="an-stage"><canvas id="anCv"></canvas><div class="an-load bk-meta" id="anLoad">Preparando la animación…</div></div>
+    <div class="an-info"><span class="an-step" id="anStep"></span><span id="anDesc"></span></div>
+    <div class="an-ctl"><button class="pl-btn main" id="anPlay">⏸ Pausa</button><button class="pl-btn" id="anRe">⏮ Desde el principio</button>
+    <label class="bk-meta" style="margin:0;display:flex;align-items:center;gap:6px;">Velocidad <select class="bk-in" id="anSp" style="width:auto;margin:0;"><option value="0.5">Lenta</option><option value="1" selected>Normal</option><option value="1.6">Rápida</option></select></label>
+    <label class="bk-meta" style="margin:0;display:flex;align-items:center;gap:6px;"><input type="checkbox" id="anLoop" checked style="width:auto;margin:0;"> Repetir</label></div>
+    <div class="an-ctl" style="margin-top:8px;"><button class="pl-btn" id="anVid">🎬 Descargar vídeo para WhatsApp</button><span class="bk-meta" id="anVidMsg" style="margin:0;"></span></div></div>`;
+  document.body.appendChild(ov);
+  const esc=e=>{ if(e.key==='Escape') anClose(); }; document.addEventListener('keydown',esc); AN.esc=esc;
+  ov.addEventListener('click',e=>{ if(e.target===ov) anClose(); });
+  ov.querySelector('#anX').onclick=anClose;
+  tbLoad().then(ok=>{
+    if(!ok||!document.getElementById('anOv')){ const l=document.getElementById('anLoad'); if(l) l.textContent='No se ha podido cargar la pizarra.'; return; }
+    const A=anBuild(fases), descs=mv.descs||[];
+    const cv=document.getElementById('anCv'); const W=Math.min(900,Math.round((ov.querySelector('.an-stage').clientWidth||600)*Math.min(2,window.devicePixelRatio||1)));
+    document.getElementById('anLoad').remove();
+    let clock=0, last=performance.now(), playing=true, lastK=-1;
+    const draw=()=>{ const f=A.frame(clock); window.PizarraFEB.pintar(cv,f.board,W);
+      if(f.k!==lastK){ lastK=f.k; document.getElementById('anStep').textContent='Pizarra '+(f.k+1)+' de '+A.steps.length; document.getElementById('anDesc').textContent=String(descs[f.k]||'').trim(); } };
+    const loop=now=>{ if(!document.getElementById('anOv')) return; const dt=Math.min(100,now-last); last=now;
+      if(playing && !AN.rec){ clock+=dt*Number(document.getElementById('anSp').value||1); if(clock>=A.total){ if(document.getElementById('anLoop').checked) clock=0; else { clock=A.total-1; playing=false; document.getElementById('anPlay').textContent='▶ Ver otra vez'; } } }
+      if(!AN.rec) draw(); AN.raf=requestAnimationFrame(loop); };
+    document.getElementById('anPlay').onclick=e=>{ if(!playing&&clock>=A.total-1) clock=0; playing=!playing; e.currentTarget.textContent=playing?'⏸ Pausa':'▶ Reanudar'; last=performance.now(); };
+    document.getElementById('anRe').onclick=()=>{ clock=0; playing=true; document.getElementById('anPlay').textContent='⏸ Pausa'; };
+    document.getElementById('anVid').onclick=async e=>{ const b=e.currentTarget, msg=document.getElementById('anVidMsg');
+      if(AN.rec) return; b.disabled=true; msg.style.color='var(--ink-dim)';
+      try{ const r=await anVideo(mv,A,cv,p=>{ msg.textContent='Grabando vídeo… '+Math.round(p*100)+' % (no cierres esta ventana)'; });
+        msg.textContent='Preparando…'; const res=await anShare(r.blob,r.name);
+        msg.style.color='#36C9B0'; msg.textContent=res==='share'?'✓ Vídeo listo para enviar.':'✓ Vídeo descargado: '+r.name+(r.ext==='webm'?' (formato WebM: si WhatsApp no lo acepta, ábrelo desde Chrome en un ordenador o usa un iPhone/Android actualizado).':'.');
+      }catch(err){ msg.style.color='var(--crimson)'; msg.textContent=err&&err.message==='norec'?'Este navegador no permite grabar vídeo. Prueba con Chrome o Safari actualizados.':err&&err.code==='declined'?'Descarga cancelada.':'No se ha podido crear el vídeo.'; }
+      AN.rec=false; b.disabled=false; last=performance.now(); };
+    AN.raf=requestAnimationFrame(loop);
+  });
+}
+function anBuild(fases){
+  const steps=fases.map(t=>anStep(anClone(t)));
+  const HOLD=900, ACT=2300, TR=700, END=1300;
+  const seg=[]; steps.forEach((S,k)=>{ seg.push({k,type:'hold',d:HOLD}); if(S.acts.length) seg.push({k,type:'act',d:ACT}); if(k<steps.length-1) seg.push({k,type:'tr',d:TR}); else seg.push({k,type:'end',d:END}); });
+  const total=seg.reduce((s,x)=>s+x.d,0); const finals=steps.map(S=>anState(S,1));
+  const frame=clock=>{
+    let t=Math.max(0,clock), i=0; while(i<seg.length-1 && t>=seg[i].d){ t-=seg[i].d; i++; } const sg=seg[i], u=Math.min(1,t/sg.d), S=steps[sg.k];
+    let board;
+    if(sg.type==='hold') board=anBoard(S,anState(S,0),{});
+    else if(sg.type==='act'){ const st=anState(S,u); const done=new Set(S.acts.filter(a=>u>=a.t1+.02).map(a=>a.arrow)); board=anBoard(S,st,{doneArrows:done}); }
+    else if(sg.type==='end') board=anBoard(S,finals[sg.k],{noArrows:true});
+    else { const N=steps[sg.k+1], a=finals[sg.k], v=anEase(u);
+      const fromByKey={}; Object.values(S.t.objetos.byId).forEach(o=>{ const kk=anKey(o); if(kk&&o.type==='player') fromByKey[kk]=a.pos[o.id]; });
+      const st={pos:{},ball:null}; Object.values(N.t.objetos.byId).forEach(o=>{ if(o.type!=='player') return; const f=fromByKey[anKey(o)]; st.pos[o.id]=f?anLerp(f,o.position,v):o.position; });
+      const nb=anState(N,0).ball; st.ball=a.ball&&nb?anLerp(a.ball,nb,v):(nb||a.ball);
+      board=anBoard(N,st,{noArrows:true}); }
+    return {board,k:sg.type==='tr'&&u>.5?sg.k+1:sg.k};
+  };
+  return {steps,seg,total,frame};
+}
+function anWrap(g,text,maxW){ const words=String(text||'').split(/\s+/).filter(Boolean); const lines=[]; let cur=''; words.forEach(w=>{ const t=cur?cur+' '+w:w; if(g.measureText(t).width>maxW&&cur){ lines.push(cur); cur=w; } else cur=t; }); if(cur) lines.push(cur); return lines; }
+async function anVideo(mv,A,previewCv,onProg){
+  if(typeof MediaRecorder==='undefined') throw new Error('norec');
+  const types=['video/mp4;codecs=avc1.42E01E','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  const type=types.find(t=>{ try{ return MediaRecorder.isTypeSupported(t); }catch(e){ return false; } }); if(!type) throw new Error('norec');
+  const ext=/mp4/.test(type)?'mp4':'webm';
+  const court=document.createElement('canvas'); const CW=720;
+  window.PizarraFEB.pintar(court,A.frame(0).board,CW);
+  const band=150, VW=CW, VH=(court.height+band)+((court.height+band)%2);
+  const vc=document.createElement('canvas'); vc.width=VW; vc.height=VH; vc.style.cssText='position:fixed;left:-9999px;top:0;width:10px;height:10px;'; document.body.appendChild(vc);
+  const g=vc.getContext('2d'); const descs=mv.descs||[];
+  const paint=clock=>{ const f=A.frame(clock); window.PizarraFEB.pintar(court,f.board,CW);
+    g.fillStyle='#3d2b73'; g.fillRect(0,0,VW,VH); g.drawImage(court,0,0);
+    g.fillStyle='#1b1240'; g.fillRect(0,court.height,VW,VH-court.height);
+    g.fillStyle='#ffffff'; g.font='700 30px Inter, Arial, sans-serif'; g.textBaseline='top'; g.fillText(String(mv.nombre||'Movimiento').slice(0,40),20,court.height+14);
+    g.fillStyle='#b9aefc'; g.font='700 20px Inter, Arial, sans-serif'; const tag='PIZARRA '+(f.k+1)+' DE '+A.steps.length; g.fillText(tag,20,court.height+54);
+    g.fillStyle='#f1ecff'; g.font='22px Inter, Arial, sans-serif'; anWrap(g,descs[f.k],VW-40).slice(0,2).forEach((l,i)=>g.fillText(l,20,court.height+84+i*28));
+    g.globalAlpha=.85; g.fillStyle='#b9aefc'; g.font='16px Inter, Arial, sans-serif'; g.textAlign='right'; g.fillText('Palencia Basket',VW-20,court.height+18); g.textAlign='left'; g.globalAlpha=1;
+    return f; };
+  paint(0);
+  const stream=vc.captureStream(30); const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:2500000}); const chunks=[];
+  rec.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); };
+  AN.rec=true;
+  const done=new Promise(res=>{ rec.onstop=res; });
+  rec.start(250);
+  await new Promise(res=>{ const t0=performance.now(); const pc=previewCv; const step=now=>{ const c=now-t0; const f=paint(Math.min(c,A.total)); if(pc) pc.getContext('2d').drawImage(court,0,0,pc.width,pc.height); onProg&&onProg(Math.min(1,c/A.total)); if(c<A.total+400) requestAnimationFrame(step); else res(); }; requestAnimationFrame(step); });
+  rec.stop(); await done; stream.getTracks().forEach(t=>t.stop()); vc.remove();
+  const blob=new Blob(chunks,{type:type.split(';')[0]});
+  return {blob,ext,name:('Movimiento '+(mv.nombre||'')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+'.'+ext};
+}
+async function anShare(blob,name){
+  let file=null; try{ file=new File([blob],name,{type:blob.type}); }catch(e){}
+  if(file&&navigator.canShare&&navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file],title:name}); return 'share'; }catch(e){ if(e&&e.name==='AbortError') return 'share'; } }
+  await fileSave(blob,name); return 'download';
+}
+function anClose(){ cancelAnimationFrame(AN.raf); const o=document.getElementById('anOv'); if(o) o.remove(); if(AN.esc) document.removeEventListener('keydown',AN.esc); AN.esc=null; }
 // ================= MOVIMIENTOS DE EQUIPO (se guardan en este dispositivo) =================
 async function locSaveMov(mv){
   await locStart(); const now=new Date().toISOString(); const list=LOC.mov.slice();
-  const rec={id:mv.id||('v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),nombre:String(mv.nombre||'').trim(),fases:mv.fases,descs:mv.descs,creado:mv.creado||now,actualizado:now};
+  const rec={equipo:mv.equipo||'',id:mv.id||('v'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),nombre:String(mv.nombre||'').trim(),fases:mv.fases,descs:mv.descs,creado:mv.creado||now,actualizado:now};
   const i=list.findIndex(x=>x.id===rec.id); if(i>=0) list[i]=rec; else list.push(rec);
   await locPut('movimientos',list); LOC.mov=list; return rec;
 }
@@ -5782,15 +5948,25 @@ function movStyle(){ if(document.getElementById('movCss')) return; const s=docum
 .mv-step img{width:100%;height:auto;display:block;border-radius:6px;}
 .mv-step p{margin:6px 0 0;font-size:13px;line-height:1.4;color:var(--ink);white-space:pre-wrap;}
 .mv-desc{width:100%;min-height:70px;margin-top:8px;}
+.an-ov{position:fixed;inset:0;z-index:9999;background:rgba(5,8,14,.72);display:flex;align-items:center;justify-content:center;padding:12px;}
+.an-box{background:var(--panel,#151b26);border:1px solid #9b8cff;border-radius:14px;width:min(640px,100%);max-height:94vh;overflow:auto;padding:12px;box-shadow:0 10px 40px rgba(0,0,0,.6);}
+.an-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;color:var(--ink);}
+.an-stage{position:relative;width:100%;}
+.an-stage canvas{width:100%;height:auto;display:block;border-radius:8px;background:#3d2b73;}
+.an-load{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;}
+.an-info{margin:8px 2px;font-size:14px;line-height:1.4;color:var(--ink);min-height:2.8em;}
+.an-step{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#9b8cff;margin-right:8px;}
+.an-ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
 `; document.head.appendChild(s); }
 function movImg(t){ return tbHas(t)?tbHTML(t):'<div class="bk-meta" style="padding:30px 0;text-align:center;border:1px dashed var(--line);border-radius:6px;">Pizarra vacía</div>'; }
 function screenMov(){
   miStyle(); movStyle(); locStart();
   const div=document.createElement('div');
-  div.innerHTML=`<h1 class="headline" style="margin-bottom:4px;">🏀 Movimientos de equipo</h1>
+  div.innerHTML=`<div id="mvEqBar"></div><h1 class="headline" style="margin-bottom:4px;">🏀 Movimientos de equipo${LOC.eqCur&&eqName(LOC.eqCur)?' · <span style="color:#9b8cff;">'+bkEsc(eqName(LOC.eqCur))+'</span>':''}</h1>
   <p class="sub">Tus jugadas: cada movimiento con su nombre, sus pizarras en orden y la explicación de cada una. Se guardan en este dispositivo (entran en la copia de seguridad de «Mis ejercicios»).</p>
   <div class="mi-bar"><button class="bk-save" id="mvNew" style="margin:0;">➕ Nuevo movimiento</button><input class="bk-in" id="mvQ" placeholder="Buscar por nombre…" style="flex:1;min-width:160px;margin:0;"></div>
   <div id="mvList"></div>`;
+  div.querySelector('#mvEqBar').appendChild(eqBar());
   div.querySelector('#mvNew').onclick=()=>movOpen(null);
   const q=div.querySelector('#mvQ'); q.value=state.mvQ||''; q.oninput=()=>{ state.mvQ=q.value; movFill(); };
   setTimeout(movFill,0); return div;
@@ -5799,15 +5975,16 @@ function movFill(){
   const box=document.getElementById('mvList'); if(!box) return; box.innerHTML='';
   if(!LOC.ready){ box.innerHTML='<div class="bk-note">Cargando…</div>'; return; }
   const qq=String(state.mvQ||'').trim().toLowerCase();
-  const list=LOC.mov.filter(x=>!qq||String(x.nombre).toLowerCase().includes(qq)).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true}));
-  if(!LOC.mov.length){ box.innerHTML='<div class="bk-note">Todavía no hay movimientos. Pulsa «➕ Nuevo movimiento» para crear el primero.</div>'; return; }
+  const list=LOC.mov.filter(eqMatch).filter(x=>!qq||String(x.nombre).toLowerCase().includes(qq)).sort((a,b)=>String(a.nombre).localeCompare(String(b.nombre),'es',{numeric:true}));
+  if(!LOC.mov.filter(eqMatch).length){ box.innerHTML='<div class="bk-note">Todavía no hay movimientos'+(LOC.eqCur&&eqName(LOC.eqCur)?' de '+bkEsc(eqName(LOC.eqCur)):'')+'. Pulsa «➕ Nuevo movimiento» para crear el primero.</div>'; return; }
   if(!list.length){ box.innerHTML='<div class="bk-note">Ningún movimiento con ese nombre.</div>'; return; }
   list.forEach(mv=>{
     const c=document.createElement('div'); c.className='mv-card';
     const fs=(mv.fases||[]); const ds=mv.descs||[];
-    c.innerHTML=`<h3>${bkEsc(mv.nombre||'Sin nombre')} <span class="bk-meta" style="font-weight:400;">· ${fs.length} pizarra${fs.length===1?'':'s'}</span></h3>
+    c.innerHTML=`<h3>${bkEsc(mv.nombre||'Sin nombre')} <span class="bk-meta" style="font-weight:400;">· ${fs.length} pizarra${fs.length===1?'':'s'}${!LOC.eqCur&&LOC.eq.length?' · '+bkEsc(eqName(mv.equipo)||'Sin equipo'):''}</span></h3>
       <div class="mv-row">${fs.map((t,i)=>`<div class="mv-step"><div class="n">Pizarra ${i+1}</div>${movImg(t)}${String(ds[i]||'').trim()?`<p>${bkEsc(ds[i])}</p>`:''}</div>`).join('')}</div>`;
     const bar=document.createElement('div'); bar.className='mi-bar';
+    if(fs.some(tbHas)) bar.appendChild(miButton('▶ Play','pl-btn main',()=>anOpen(mv)));
     bar.appendChild(miButton('✏️ Editar','pl-btn',()=>movOpen(mv)));
     bar.appendChild(miButton('📄 Descargar PDF','pl-btn',async b=>{ b.disabled=true; try{ await fileSave(await movPDF(mv),('Movimiento '+(mv.nombre||'')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+'.pdf'); b.textContent='✓ PDF descargado'; }catch(e){ b.textContent=e&&e.code==='declined'?'Descarga cancelada':'No se ha podido crear el PDF'; } b.disabled=false; }));
     bar.appendChild(confirmBtn('🗑 Borrar',()=>locDelMov(mv.id)));
@@ -5815,7 +5992,7 @@ function movFill(){
   });
 }
 function movOpen(mv){
-  const m={id:mv?mv.id:null,creado:mv?mv.creado:null,nombre:mv?mv.nombre:'',fases:mv&&mv.fases&&mv.fases.length?mv.fases.map(t=>t?JSON.parse(JSON.stringify(t)):null):[null],descs:mv&&mv.descs?mv.descs.slice():[''],fi:0,lbl:'Pizarra'};
+  const m={equipo:mv?(mv.equipo||''):(LOC.eqCur||''),id:mv?mv.id:null,creado:mv?mv.creado:null,nombre:mv?mv.nombre:'',fases:mv&&mv.fases&&mv.fases.length?mv.fases.map(t=>t?JSON.parse(JSON.stringify(t)):null):[null],descs:mv&&mv.descs?mv.descs.slice():[''],fi:0,lbl:'Pizarra'};
   while(m.descs.length<m.fases.length) m.descs.push('');
   state.mv=m; state.bank='movEd'; render(); window.scrollTo(0,0);
 }
@@ -5824,7 +6001,7 @@ function screenMovEd(){
   const div=document.createElement('div');
   div.innerHTML=`<h1 class="headline" style="margin-bottom:4px;">🏀 ${m.id?'Editar movimiento':'Nuevo movimiento'}</h1>
   <p class="sub">Dibuja cada paso de la jugada en una pizarra. Para añadir otra pizarra pulsa «➕ Añadir pizarra» o el botón ➕ de la barra lateral (debajo de «Pista»): copia la anterior para seguir desde ahí.</p>
-  <label for="mv_nombre">Nombre del movimiento *</label><input class="bk-in" id="mv_nombre" maxlength="100" placeholder="p. ej. Cuernos, Flex, Salida de banda 1…">
+  <label for="mv_nombre">Nombre del movimiento *</label><input class="bk-in" id="mv_nombre" maxlength="100" placeholder="p. ej. Cuernos, Flex, Salida de banda 1…"><div id="mvEqOwn"></div>
   <div id="mvTabs" class="mi-bar" style="margin:10px 0 6px;"></div>
   <div id="mvHost" class="tb-host"><div class="bk-note">Cargando pizarra…</div></div>
   <label for="mvDesc" id="mvDescLab" style="margin-top:10px;">Descripción de la pizarra 1</label>
@@ -5832,6 +6009,7 @@ function screenMovEd(){
   <div class="mi-bar" style="margin-top:14px;"><button type="button" class="bk-save" id="mvSave" style="margin:0;">💾 Guardar movimiento</button>
   <button type="button" class="pl-btn" id="mvCancel">Cancelar</button><span id="mvMsg" class="bk-meta" role="status" style="margin:0;"></span></div>`;
   const $=id=>div.querySelector('#'+id);
+  $('mvEqOwn').appendChild(eqSelectFor(m));
   const nm=$('mv_nombre'); nm.value=m.nombre||''; nm.oninput=()=>{ m.nombre=nm.value; };
   const ta=$('mvDesc'); ta.oninput=()=>{ m.descs[m.fi]=ta.value; };
   m.onMount=()=>{ while(m.descs.length<m.fases.length) m.descs.push(''); if(m.descs.length>m.fases.length) m.descs.length=m.fases.length; $('mvDescLab').textContent='Descripción de la pizarra '+(m.fi+1)+(m.fases.length>1?' de '+m.fases.length:''); ta.value=m.descs[m.fi]||''; };
@@ -5841,7 +6019,7 @@ function screenMovEd(){
     const msg=$('mvMsg'); const bad=t=>{ msg.style.color='var(--crimson)'; msg.textContent=t; };
     if(!String(m.nombre||'').trim()){ bad('Ponle un nombre al movimiento.'); nm.focus(); return; }
     neSync(m); m.descs[m.fi]=ta.value;
-    try{ await locSaveMov({id:m.id,creado:m.creado,nombre:m.nombre,fases:m.fases.map(t=>tbHas(t)?t:null),descs:m.fases.map((t,i)=>String(m.descs[i]||''))}); }
+    try{ await locSaveMov({equipo:m.equipo,id:m.id,creado:m.creado,nombre:m.nombre,fases:m.fases.map(t=>tbHas(t)?t:null),descs:m.fases.map((t,i)=>String(m.descs[i]||''))}); }
     catch(e){ bad(locErr(e)); return; }
     tbClose(); state.mv=null; state.bank='mov'; render(); window.scrollTo(0,0);
   };
@@ -5853,7 +6031,7 @@ async function movPDF(mv){
   const W=210,H=297,M=14,CW=W-2*M; let y=M;
   const clean=s=>String(s||'').replace(/[^\u0000-\u00FF€–—‘’“”•…]/g,'').trim();
   doc.setFillColor(155,140,255); doc.rect(0,0,W,4,'F');
-  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text('PALENCIA BASKET · MOVIMIENTO DE EQUIPO',M,y+2); y+=8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text(clean('PALENCIA BASKET · MOVIMIENTO DE EQUIPO'+(eqName(mv.equipo)?' · '+eqName(mv.equipo).toUpperCase():'')),M,y+2); y+=8;
   doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(20); doc.text(doc.splitTextToSize(clean(mv.nombre||'Movimiento'),CW)[0],M,y+5); y+=12;
   const fs=mv.fases||[], ds=mv.descs||[]; const colW=(CW-6)/2;
   for(let i=0;i<fs.length;i+=2){
@@ -5921,7 +6099,7 @@ function screenPlanner(){
   const P=state.plan||(state.plan=plNew());
   const div=document.createElement('div');
   if(!state.master && state.scope!=='entreno'){ div.innerHTML='<div class="bk-note">No tienes acceso a Entrenamientos.</div>'; return div; }
-  div.innerHTML=`<div class="no-print"><h1 class="headline" style="margin-bottom:4px;">🗓 Entrenamientos</h1>
+  div.innerHTML=`<div class="no-print"><div id="plEqBar"></div><h1 class="headline" style="margin-bottom:4px;">🗓 Entrenamientos${P.equipo&&eqName(P.equipo)?' · <span style="color:#e8833a;">'+bkEsc(eqName(P.equipo))+'</span>':''}</h1>
   <p class="sub">Rellena los datos de la sesión, añade ejercicios del banco por su número (Nº), los tuyos (M1, M2…), un ejercicio rápido o un bloque libre, y asigna el tiempo de cada uno.</p>
   ${BANK.status==='nodb'?`<div class="bk-note">${bkEsc(bkStatusNote())}</div>`:''}
   <div class="pl-grid">
@@ -5930,7 +6108,7 @@ function screenPlanner(){
     <div><label>Nº entrenamiento</label><input class="bk-in" type="number" min="1" id="plN"></div>
     <div><label>Nº jugadores</label><input class="bk-in" type="number" min="1" id="plJ"></div>
     <div><label>Duración (min)</label><input class="bk-in" type="number" min="1" id="plD"></div>
-  </div>
+  </div><div id="plEqOwn"></div>
   <div class="pl-add"><div><label>Nº de ejercicio (banco) o M1, M2… (tuyos)</label><input class="bk-in" id="plAddIn" placeholder="p. ej. 3, 7, M1"></div>
     <button class="pl-btn main" id="plAddBtn">➕ Añadir</button><button class="pl-btn" id="plRapido">⚡ Ejercicio rápido (solo para este entrenamiento)</button><button class="pl-btn" id="plFree">📝 Bloque libre (calentamiento, vuelta a la calma…)</button><span class="bk-meta" id="plAddMsg"></span></div>
   <datalist id="plRespList"></datalist><datalist id="plFreeList"><option value="Calentamiento"><option value="Vuelta a la calma"><option value="Estiramientos"><option value="Charla inicial"><option value="Partido"><option value="Tiros libres"></datalist>
@@ -5962,6 +6140,7 @@ function screenPlanner(){
     if(ok.length) $('plAddIn').value='';
     plFillList();
   };
+  div.querySelector('#plEqBar').appendChild(eqBar()); div.querySelector('#plEqOwn').appendChild(eqSelectFor(P,()=>render()));
   $('plRapido').onclick=()=>rqOpen(null);
   if(state.plMsg){ const pm=$('plMsg'); pm.style.color=/^✓/.test(state.plMsg)?'#36C9B0':'var(--crimson)'; pm.textContent=state.plMsg; state.plMsg=''; }
   $('plFree').onclick=()=>{ P.items.push({libre:true,titulo:'',objetivo:'',desc:'',min:10}); plFillList(); const t=[...document.querySelectorAll('#plList .pl-f-t')].pop(); if(t){ t.focus(); t.scrollIntoView({block:'center'}); } };
@@ -6045,20 +6224,21 @@ function plFillList(){
 function plRespColor(r){ const c=['#e8833a','#36C9B0','#9b8cff','#f2c14e','#ef6f8a','#5aa9ff']; let h=0; for(const ch of r.toLowerCase()) h=(h*31+ch.charCodeAt(0))>>>0; return c[h%c.length]; }
 function plSavedRow(p,onOpen,onDel){
   const it=document.createElement('div'); it.className='it';
-  const t=document.createElement('span'); t.textContent=`${p.numero?'Entrenamiento nº '+p.numero:'Entrenamiento'} · ${p.fecha?plFmtDate(p.fecha):'sin fecha'}${p.hora?' · '+p.hora:''} · ${(p.items||[]).length} bloques`;
+  const t=document.createElement('span'); t.textContent=`${!LOC.eqCur&&LOC.eq.length?'['+(eqName(p.equipo)||'Sin equipo')+'] ':''}${p.numero?'Entrenamiento nº '+p.numero:'Entrenamiento'} · ${p.fecha?plFmtDate(p.fecha):'sin fecha'}${p.hora?' · '+p.hora:''} · ${(p.items||[]).length} bloques`;
   const btns=document.createElement('span'); btns.style.display='flex'; btns.style.gap='6px';
   btns.appendChild(miButton('Abrir','pl-btn',onOpen));
   const del=miButton('Borrar','pl-btn',async b=>{ if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='¿Seguro?'; return; } try{ await onDel(); }catch(e){ b.textContent='Error'; } }); del.style.color='var(--crimson)'; btns.appendChild(del);
   it.appendChild(t); it.appendChild(btns); return it;
 }
 const plSortSaved=list=>list.slice().sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||''))||String(b.actualizado||'').localeCompare(String(a.actualizado||'')));
-const plOpen=(p,extra)=>{ state.plan=Object.assign({shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>Object.assign({},i))},extra); render(); window.scrollTo(0,0); };
+const plOpen=(p,extra)=>{ state.plan=Object.assign({equipo:p.equipo||'',shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items:(p.items||[]).map(i=>Object.assign({},i))},extra); render(); window.scrollTo(0,0); };
 function plRefreshSaved(){
   const lbox=document.getElementById('plLocalSaved');
   if(lbox){ lbox.innerHTML='';
     if(!LOC.ready) lbox.innerHTML='<div class="bk-meta">Cargando…</div>';
     else if(!LOC.planes.length) lbox.innerHTML='<div class="bk-meta">Aún no has guardado ningún entrenamiento en este dispositivo.</div>';
-    else { const all=plSortSaved(LOC.planes), row=p=>plSavedRow(p,()=>plOpen(p,{id:null,localId:p.id}),()=>locDelPlan(p.id));
+    else if(!LOC.planes.filter(eqMatch).length) lbox.innerHTML='<div class="bk-meta">Aún no has guardado ningún entrenamiento de '+bkEsc(eqName(LOC.eqCur))+' en este dispositivo.</div>';
+    else { const all=plSortSaved(LOC.planes.filter(eqMatch)), row=p=>plSavedRow(p,()=>plOpen(p,{id:null,localId:p.id}),()=>locDelPlan(p.id));
       const tabs=document.createElement('div'); tabs.className='mi-bar'; tabs.style.margin='0 0 8px';
       tabs.appendChild(miButton('🕒 Últimos 6','pl-btn'+(state.plAll?'':' main'),()=>{ state.plAll=false; plRefreshSaved(); }));
       tabs.appendChild(miButton('📅 Por meses ('+all.length+')','pl-btn'+(state.plAll?' main':''),()=>{ state.plAll=true; plRefreshSaved(); }));
@@ -6093,11 +6273,11 @@ function plDocHTML(){
       ${x?`<div class="tags">${bkEsc((x.categorias||[]).join(' · '))}${x.nivel?' · '+bkEsc(x.nivel):''}${x.material?' · Material: '+bkEsc(x.material):''}</div>
       ${x.objetivo?`<p><b>Objetivo:</b> ${bkEsc(plTrunc(x.objetivo,230))}</p>`:''}${x.desarrollo?`<p><b>Desarrollo:</b> ${bkEsc(plTrunc(x.desarrollo,330))}</p>`:''}`:''}</div>${tm}</div>`; }).join('');
   const dur=Number(P.duracion)||0;
-  return `<div id="plPrint"><h1>Entrenamiento${P.numero?' nº '+bkEsc(P.numero):''}</h1><p class="sub">Palencia Basket</p>
+  return `<div id="plPrint"><h1>Entrenamiento${P.numero?' nº '+bkEsc(P.numero):''}</h1><p class="sub">Palencia Basket${eqName(P.equipo)?' · '+bkEsc(eqName(P.equipo)):''}</p>
     <div class="hd"><div><b>Fecha</b>${bkEsc(plFmtDate(P.fecha))||'—'}</div><div><b>Hora</b>${bkEsc(P.hora)||'—'}</div><div><b>Nº entrenamiento</b>${bkEsc(P.numero)||'—'}</div><div><b>Nº jugadores</b>${bkEsc(P.jugadores)||'—'}</div><div><b>Duración</b>${dur?dur+' min':'—'}</div></div>
     ${rows||'<p>Sin ejercicios.</p>'}
     ${plReparto(P).length?`<div class="foot" style="justify-content:flex-start;gap:10px;"><span>👤 Reparto: ${plReparto(P).map(([r,m])=>'<b>'+bkEsc(r)+'</b> '+m+' min').join(' · ')}</span></div>`:''}
-    <div class="foot"><span>Tiempo total: <b>${acc} min</b>${dur?' de '+dur+' min':''}</span><span>Leyenda: ○ atacante · ✕ defensor · ▢ entrenador · ▲ cono · — movimiento · - - pase · ∿ bote · ⊥ bloqueo · ═ tiro</span></div></div>`;
+    <div class="foot"><span>Tiempo total: <b>${acc} min</b>${dur?' de '+dur+' min':''}</span><span>Leyenda: ○ atacante · ✕ defensor · E entrenador · ▲ cono · — movimiento · - - pase · # mano a mano · ∿ bote · ⊥ bloqueo · ═ tiro</span></div></div>`;
 }
 // ---- PDF del entrenamiento (archivo real con jsPDF) y vista previa ----
 function fileSave(blob,name){
@@ -6115,7 +6295,7 @@ async function plPDF(P,hidden){
   const clean=s=>String(s||'').replace(/[^\u0000-\u00FF€–—‘’“”•…]/g,'').trim();
   const need=h=>{ if(y+h>H-M-6){ doc.addPage(); y=M; return true; } return false; };
   doc.setFillColor(232,131,58); doc.rect(0,0,W,4,'F');
-  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text('PALENCIA BASKET · ENTRENAMIENTO',M,y+2); y+=8;
+  doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text(clean('PALENCIA BASKET · ENTRENAMIENTO'+(eqName(P.equipo)?' · '+eqName(P.equipo).toUpperCase():'')),M,y+2); y+=8;
   doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(20); doc.text(clean('Entrenamiento'+(P.numero?' nº '+P.numero:'')),M,y+5); y+=10;
   let tot=0; P.items.forEach(i=>tot+=Number(i.min)||0); const dur=Number(P.duracion)||0;
   const info=[['Fecha',P.fecha?P.fecha.split('-').reverse().join('/'):'—'],['Hora',P.hora||'—'],['Jugadores',P.jugadores||'—'],['Duración',dur?dur+' min':'—'],['Tiempo asignado',tot+' min']];
@@ -6152,7 +6332,7 @@ async function plPDF(P,hidden){
   }
   if(!P.items.length){ doc.setFontSize(11); doc.setTextColor(100); doc.text('Sin ejercicios.',M,y+5); }
   const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(150);
-    doc.text('Palencia Basket · página '+p+' de '+n,M,H-7); doc.text('O atacante · X defensor · E entrenador · — movimiento · - - pase',W-M,H-7,{align:'right'}); }
+    doc.text('Palencia Basket · página '+p+' de '+n,M,H-7); doc.text('O atacante · X defensor · E entrenador · — movimiento · - - pase · # mano a mano',W-M,H-7,{align:'right'}); }
   doc.setProperties({title:'Entrenamiento'+(P.numero?' '+P.numero:''),author:'Palencia Basket',creator:'FEB Stats Lab'}); if(hidden) doc.setProperties({title:'Entrenamiento'+(P.numero?' '+P.numero:''),author:'Palencia Basket',creator:'FEB Stats Lab',subject:hidden});
   return doc.output('blob');
 }
@@ -6169,7 +6349,7 @@ function plSnap(x){ if(!x) return null; const o={}; ['id','titulo','categorias',
 function plShareData(P){
   if(!P.shareId) P.shareId='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   const items=P.items.map(it=>{ const o=plItemClean(it); if(!it.libre&&!it.rapido){ const x=plFind(it.num); if(x) o.snap=plSnap(x); } return o; });
-  return {app:'FEB Stats Lab',tipo:'entrenamiento',v:1,enviado:new Date().toISOString(),plan:{shareId:P.shareId,fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items}};
+  return {app:'FEB Stats Lab',tipo:'entrenamiento',v:1,enviado:new Date().toISOString(),plan:{equipoNombre:eqName(P.equipo)||'',shareId:P.shareId,fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items}};
 }
 // Datos del entrenamiento escondidos dentro del PDF (campo «Asunto»): el PDF se ve normal en WhatsApp y la app puede leerlo.
 const b64FromBytes=u=>{ let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
@@ -6231,7 +6411,8 @@ async function plReceive(file){
     if(!r.material&&s.duracion){} return Object.assign(r,base);
   });
   const prev=p.shareId&&LOC.planes.find(x=>x.shareId===p.shareId);
-  state.plan={id:null,localId:prev?prev.id:null,shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items};
+  const eqR=p.equipoNombre?LOC.eq.find(e=>e.nombre.toLowerCase()===String(p.equipoNombre).toLowerCase()):null;
+  state.plan={equipo:prev&&prev.equipo?prev.equipo:(eqR?eqR.id:(LOC.eqCur||'')),id:null,localId:prev?prev.id:null,shareId:p.shareId||null,fecha:p.fecha||'',hora:p.hora||'',numero:p.numero||'',jugadores:p.jugadores||'',duracion:p.duracion||'',items};
   await locSavePlan(state.plan);
   state.plMsg='✓ Entrenamiento recibido y guardado en este dispositivo'+(prev?' (ha sustituido a tu versión anterior de este mismo entrenamiento)':'')+'. Añade tu parte y vuelve a enviarlo.';
   render(); window.scrollTo(0,0);
@@ -6266,10 +6447,115 @@ function entrenoBar(){
   out.onclick=()=>{ state.unlocked=false; state.appMode=null; state.area=null; state.scope=null; state.master=false; state.bank=null; render(); };
   w.appendChild(out); div.appendChild(t); div.appendChild(w); return div;
 }
+// ================= EQUIPOS (para entrenadores con varios equipos; en este dispositivo) =================
+const eqName=id=>{ const e=(LOC.eq||[]).find(x=>x.id===id); return e?e.nombre:''; };
+const eqMatch=x=>!LOC.eqCur || (x&&x.equipo)===LOC.eqCur;
+async function eqSaveAll(){ await locPut('equipos',LOC.eq); await locPut('equipoActual',LOC.eqCur||''); }
+async function eqAdd(nombre){
+  await locStart(); nombre=String(nombre||'').trim().slice(0,40); if(!nombre) return null;
+  const ex=LOC.eq.find(e=>e.nombre.toLowerCase()===nombre.toLowerCase()); if(ex){ LOC.eqCur=ex.id; await eqSaveAll(); return ex; }
+  const first=!LOC.eq.length; const e={id:'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),nombre};
+  LOC.eq=LOC.eq.concat([e]); LOC.eqCur=e.id;
+  if(first){ // lo que ya tenías pasa al primer equipo
+    LOC.planes=LOC.planes.map(p=>p.equipo?p:Object.assign({},p,{equipo:e.id})); LOC.mov=LOC.mov.map(v=>v.equipo?v:Object.assign({},v,{equipo:e.id}));
+    await locPut('planes',LOC.planes); await locPut('movimientos',LOC.mov);
+    if(state.plan&&!state.plan.equipo) state.plan.equipo=e.id;
+  }
+  await eqSaveAll(); return e;
+}
+async function eqRename(id,nombre){ nombre=String(nombre||'').trim().slice(0,40); if(!nombre) return; LOC.eq=LOC.eq.map(e=>e.id===id?Object.assign({},e,{nombre}):e); await eqSaveAll(); }
+async function eqRemove(id){
+  LOC.eq=LOC.eq.filter(e=>e.id!==id);
+  LOC.planes=LOC.planes.map(p=>p.equipo===id?Object.assign({},p,{equipo:''}):p); LOC.mov=LOC.mov.map(v=>v.equipo===id?Object.assign({},v,{equipo:''}):v);
+  await locPut('planes',LOC.planes); await locPut('movimientos',LOC.mov);
+  if(LOC.eqCur===id) LOC.eqCur=LOC.eq.length?LOC.eq[0].id:''; await eqSaveAll();
+}
+function eqBar(){
+  const box=document.createElement('div'); box.className='eq-bar';
+  const draw=(mode)=>{
+    box.innerHTML='';
+    if(!LOC.ready){ box.innerHTML='<span class="bk-meta" style="margin:0;">Cargando equipos…</span>'; return; }
+    const lab=document.createElement('span'); lab.className='eq-lab'; lab.textContent='👥 Equipo'; box.appendChild(lab);
+    if(mode==='add'||mode==='ren'){
+      const inp=document.createElement('input'); inp.className='bk-in'; inp.maxLength=40; inp.placeholder='Nombre del equipo (p. ej. Cadete A)'; inp.style.cssText='flex:1;min-width:150px;margin:0;';
+      if(mode==='ren') inp.value=eqName(LOC.eqCur);
+      const ok=miButton(mode==='add'?'Añadir':'Guardar','pl-btn main',async()=>{ const v=inp.value.trim(); if(!v){ inp.focus(); return; } if(mode==='add') await eqAdd(v); else await eqRename(LOC.eqCur,v); render(); });
+      inp.onkeydown=e=>{ if(e.key==='Enter') ok.click(); if(e.key==='Escape') draw(); };
+      box.appendChild(inp); box.appendChild(ok); box.appendChild(miButton('Cancelar','pl-btn',()=>draw()));
+      setTimeout(()=>inp.focus(),0); return;
+    }
+    if(!LOC.eq.length){
+      const t=document.createElement('span'); t.className='bk-meta'; t.style.margin='0'; t.textContent='¿Llevas varios equipos? Créalos y trabaja cada uno por separado.'; box.appendChild(t);
+      box.appendChild(miButton('➕ Añadir equipo','pl-btn main',()=>draw('add'))); return;
+    }
+    const sel=document.createElement('select'); sel.className='bk-in'; sel.style.cssText='width:auto;min-width:140px;margin:0;font-weight:700;';
+    LOC.eq.forEach(e=>{ const o=document.createElement('option'); o.value=e.id; o.textContent=e.nombre; sel.appendChild(o); });
+    if(LOC.eq.length>1){ const o=document.createElement('option'); o.value=''; o.textContent='Todos los equipos'; sel.appendChild(o); }
+    sel.value=LOC.eqCur||''; if(sel.value!==(LOC.eqCur||'')){ LOC.eqCur=LOC.eq[0].id; sel.value=LOC.eqCur; }
+    sel.onchange=async()=>{ LOC.eqCur=sel.value; await eqSaveAll(); if(state.plan && !state.plan.items.length && !state.plan.localId) state.plan.equipo=LOC.eqCur||''; render(); };
+    box.appendChild(sel);
+    box.appendChild(miButton('➕ Añadir','pl-btn',()=>draw('add')));
+    if(LOC.eqCur){ box.appendChild(miButton('✏️ Renombrar','pl-btn',()=>draw('ren')));
+      box.appendChild(confirmBtn('🗑 Quitar equipo',async()=>{ await eqRemove(LOC.eqCur); render(); })); }
+  };
+  draw(); if(!LOC.ready) locStart().then(()=>{ if(box.isConnected) draw(); });
+  return box;
+}
+function eqSelectFor(obj,onChange){ // selector del equipo de un entrenamiento o movimiento concreto
+  const wrap=document.createElement('div'); if(!LOC.eq.length) return wrap;
+  wrap.className='eq-own';
+  const l=document.createElement('label'); l.textContent='Equipo'; l.style.margin='0';
+  const s=document.createElement('select'); s.className='bk-in'; s.style.cssText='width:auto;margin:0;';
+  [['','Sin equipo']].concat(LOC.eq.map(e=>[e.id,e.nombre])).forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; s.appendChild(o); });
+  s.value=obj.equipo||''; s.onchange=()=>{ obj.equipo=s.value; if(onChange) onChange(); };
+  wrap.appendChild(l); wrap.appendChild(s); return wrap;
+}
+// ---- Aviso de guardado local y recordatorio de copia de seguridad (zona de entrenamiento) ----
+const BK_KEY='febStatsCopia';
+function bkCfg(){ try{ return Object.assign({cada:7,ultima:0,avisoOk:false},JSON.parse(localStorage.getItem(BK_KEY)||'{}')); }catch(e){ return {cada:7,ultima:0,avisoOk:false}; } }
+function bkCfgSet(o){ try{ localStorage.setItem(BK_KEY,JSON.stringify(Object.assign(bkCfg(),o))); }catch(e){} }
+function bkDias(ts){ return ts?Math.floor((Date.now()-ts)/86400000):null; }
+function entrenoAvisos(){
+  const box=document.createElement('div'); box.id='entAvisos';
+  const draw=()=>{
+    const c=bkCfg(); box.innerHTML='';
+    const n=LOC.ej.length+LOC.planes.length+(LOC.mov||[]).length;
+    const d=bkDias(c.ultima);
+    // 1) Recordatorio de copia
+    if(LOC.ready && n && c.cada>0 && (d===null || d>=c.cada) && !(c.pospuesto>Date.now())){
+      const r=document.createElement('div'); r.className='ent-av warn';
+      r.innerHTML=`<b>📦 ${d===null?'Todavía no has hecho ninguna copia de seguridad.':'Hace '+d+' días de tu última copia de seguridad.'}</b><div>Tienes en este móvil ${LOC.ej.length} ejercicios, ${LOC.planes.length} entrenamientos y ${(LOC.mov||[]).length} movimientos. Descarga la copia y guárdala (por ejemplo, envíatela por WhatsApp o correo).</div>`;
+      const bar=document.createElement('div'); bar.className='mi-bar'; bar.style.marginTop='8px';
+      const msg=document.createElement('span'); msg.className='bk-meta'; msg.style.margin='0';
+      bar.appendChild(miButton('⬇️ Descargar copia ahora','pl-btn main',async b=>{ b.disabled=true; try{ const nm=await locBackup(); draw(); }catch(e){ b.disabled=false; msg.style.color='var(--crimson)'; msg.textContent=e&&e.code==='declined'?'Descarga cancelada.':'No se ha podido descargar.'; } }));
+      bar.appendChild(miButton('Recordármelo mañana','pl-btn',()=>{ bkCfgSet({pospuesto:Date.now()+86400000}); draw(); }));
+      bar.appendChild(msg); r.appendChild(bar); box.appendChild(r);
+    }
+    // 2) Aviso informativo (plegable)
+    const a=document.createElement('details'); a.className='ent-av info'; if(!c.avisoOk) a.open=true;
+    a.innerHTML=`<summary><b>ℹ️ Dónde se guardan tus cosas</b>${d!==null?` <span class="bk-meta" style="margin:0;">· última copia hace ${d===0?'menos de un día':d+' día'+(d===1?'':'s')}</span>`:''}</summary>
+      <p>Tus ejercicios (M1, M2…), entrenamientos y movimientos se guardan <b>solo en este móvil</b>, dentro del navegador. Cada entrenador tiene los suyos: aunque entréis con la misma contraseña, no se comparten (para pasar un entrenamiento usa «📤 Enviar a otro entrenador»). Las actualizaciones de la app <b>no</b> borran nada.</p>
+      <p><b>Se pueden perder si:</b></p>
+      <ul><li>borras los datos o el historial del navegador, o usas el modo incógnito;</li><li>cambias de móvil o de navegador (por ejemplo, de Chrome a Safari);</li><li>cambia la dirección web de la app;</li><li>en <b>iPhone (Safari)</b>, si pasas unos 7 días sin abrir la app. Para evitarlo, añádela a la pantalla de inicio: botón Compartir → «Añadir a pantalla de inicio».</li></ul>
+      <p>Para no perder nada, <b>descarga la copia de seguridad</b> de vez en cuando y guárdala. Con ella lo recuperas todo en cualquier móvil (Mis ejercicios → «⬆️ Recuperar copia»).</p>`;
+    const cfg=document.createElement('div'); cfg.className='mi-bar'; cfg.style.alignItems='center';
+    const lab=document.createElement('label'); lab.className='bk-meta'; lab.style.margin='0'; lab.textContent='Recordarme hacer copia:';
+    const sel=document.createElement('select'); sel.className='bk-in'; sel.style.cssText='width:auto;margin:0;';
+    [[0,'Nunca'],[3,'Cada 3 días'],[7,'Cada semana'],[15,'Cada 15 días'],[30,'Cada mes']].forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; if(Number(c.cada)===v) o.selected=true; sel.appendChild(o); });
+    sel.onchange=()=>{ bkCfgSet({cada:Number(sel.value)}); draw(); };
+    cfg.appendChild(lab); cfg.appendChild(sel);
+    cfg.appendChild(miButton('⬇️ Descargar copia','pl-btn',async b=>{ b.disabled=true; try{ await locBackup(); draw(); }catch(e){ b.disabled=false; } }));
+    if(!c.avisoOk) cfg.appendChild(miButton('Entendido','pl-btn main',()=>{ bkCfgSet({avisoOk:true}); draw(); }));
+    a.appendChild(cfg); box.appendChild(a);
+  };
+  box._draw=draw; draw(); locStart().then(()=>{ if(box.isConnected) draw(); });
+  return box;
+}
 function screenEntreno(){
   bkStart();
   const div=document.createElement('div');
   div.innerHTML=`<div style="text-align:center;font-size:44px;margin:10px 0 4px;">🏀</div><h1 class="headline" style="text-align:center;">Zona de entrenamiento</h1><p class="sub" style="text-align:center;">Banco de ejercicios con pizarra, tus ejercicios y tus entrenamientos.</p>`;
+  miStyle(); div.appendChild(entrenoAvisos()); div.appendChild(eqBar());
   const grid=document.createElement('div'); grid.className='grid leagues'; grid.style.marginTop='16px';
   const a=document.createElement('button'); a.className='btn league-card'; a.style.borderColor='#e8833a';
   a.innerHTML=`<span class="tag" style="background:#e8833a;border-color:#e8833a;color:#0b1220;">Ejercicios</span><h3>🏀 Banco de ejercicios</h3><p>Todos los ejercicios con su número, pizarra, objetivo, desarrollo y variantes. Filtra por edad, categoría, nivel o fuente.</p>`;
