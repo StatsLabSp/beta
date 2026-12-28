@@ -5229,10 +5229,11 @@ async function svgToPng(svg,w){
   const c=document.createElement('canvas'); c.width=img.width||w; c.height=img.height||Math.round(w*0.93); const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height);
   return {src:c.toDataURL('image/png'), w:c.width, h:c.height};
 }
+function exJpeg(im){ const c=document.createElement('canvas'); c.width=im.naturalWidth||im.width; c.height=im.naturalHeight||im.height; const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0); return {src:c.toDataURL('image/jpeg',0.85),w:c.width,h:c.height,fmt:'JPEG'}; }
 async function exImages(x){
   const out=[]; const fs=(Array.isArray(x.fases)?x.fases:[x.tablero]).filter(tbHas);
-  if(fs.length){ if(!(await tbLoad())) return out; for(const t of fs){ const src=window.PizarraFEB.imagen(t,1100); const im=await imgLoad(src); out.push({src,w:im.width,h:im.height}); } return out; }
-  if(x.pizarra&&Array.isArray(x.pizarra.items)&&x.pizarra.items.length) out.push(await svgToPng(pzSVG(x.pizarra),900));
+  if(fs.length){ if(!(await tbLoad())) return out; for(const t of fs){ const src=window.PizarraFEB.imagen(t,1100); const im=await imgLoad(src); out.push(exJpeg(im)); } return out; }
+  if(x.pizarra&&Array.isArray(x.pizarra.items)&&x.pizarra.items.length){ const r=await svgToPng(pzSVG(x.pizarra),900); out.push(exJpeg(await imgLoad(r.src))); }
   return out;
 }
 function exFileName(x){ return 'Ejercicio - '+String(x.titulo||'sin titulo').replace(/[^\p{L}\p{N} _.-]/gu,'').replace(/\s+/g,' ').trim().slice(0,70)+'.pdf'; }
@@ -5251,11 +5252,11 @@ async function exPDF(x){
   rows.forEach(([k,v])=>{ const ls=doc.splitTextToSize(clean(v),CW-28); need(5*ls.length); doc.setFont('helvetica','bold'); doc.text(k+':',M,y+4); doc.setFont('helvetica','normal'); ls.forEach((l,i)=>doc.text(l,M+28,y+4+i*5)); y+=5*ls.length; });
   y+=3; doc.setDrawColor(220); doc.line(M,y,W-M,y); y+=5;
   const imgs=await exImages(x);
-  if(imgs.length===1){ const im=imgs[0]; let w=Math.min(125,CW), h=w*im.h/im.w; if(h>120){ h=120; w=h*im.w/im.h; } need(h+2); doc.addImage(im.src,'PNG',M+(CW-w)/2,y,w,h); y+=h+6; }
+  if(imgs.length===1){ const im=imgs[0]; let w=Math.min(125,CW), h=w*im.h/im.w; if(h>120){ h=120; w=h*im.w/im.h; } need(h+2); doc.addImage(im.src,im.fmt||'PNG',M+(CW-w)/2,y,w,h); y+=h+6; }
   else for(let i=0;i<imgs.length;i+=2){
     const pair=imgs.slice(i,i+2), cw=(CW-6)/2; const dims=pair.map(im=>{ let w=cw, h=w*im.h/im.w; if(h>120){ h=120; w=h*im.w/im.h; } return [w,h]; });
     const rh=Math.max(...dims.map(d=>d[1])); need(rh+8);
-    pair.forEach((im,j)=>{ const x0=M+j*(cw+6); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(232,131,58); doc.text('Pista '+(i+j+1),x0,y+4); doc.addImage(im.src,'PNG',x0+(cw-dims[j][0])/2,y+6,dims[j][0],dims[j][1]); });
+    pair.forEach((im,j)=>{ const x0=M+j*(cw+6); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(232,131,58); doc.text('Pista '+(i+j+1),x0,y+4); doc.addImage(im.src,im.fmt||'PNG',x0+(cw-dims[j][0])/2,y+6,dims[j][0],dims[j][1]); });
     y+=rh+12;
   }
   const sec=(t,v)=>{ v=clean(v); if(!v) return; need(12); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(232,131,58); doc.text(t.toUpperCase(),M,y+4); y+=7;
@@ -5595,6 +5596,8 @@ const MI_CSS=`
 .pl-free{font-size:34px;text-align:center;line-height:1.1;}
 .pl-row.libre{border-left-color:#36C9B0;}
 .pl-row.rapido{border-left-color:#9b8cff;}
+.pl-month{border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:0 0 8px;}
+.pl-month>summary{cursor:pointer;padding:6px 0;font-weight:600;color:#e8833a;}
 .pl-txt p b{color:var(--ink);}
 #plPrint .ex .free{font-size:30px;text-align:center;}
 .mi-h{margin:22px 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:#e8833a;}
@@ -5865,7 +5868,7 @@ async function movPDF(mv){
     if(y+rowH>H-M-6){ doc.addPage(); y=M; }
     cells.forEach((c,k)=>{ const x=M+k*(colW+6);
       doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(120,100,230); doc.text('PIZARRA '+(c.j+1),x,y+3.5);
-      if(c.im) doc.addImage(c.im.src,'PNG',x+(colW-c.iw)/2,y+6,c.iw,c.ih);
+      if(c.im) doc.addImage(c.im.src,c.im.fmt||'PNG',x+(colW-c.iw)/2,y+6,c.iw,c.ih);
       doc.setFont('helvetica','normal'); doc.setFontSize(9.5); doc.setTextColor(40); let ty=y+6+c.ih+5; c.lines.forEach(l=>{ doc.text(l,x,ty); ty+=4.3; }); });
     y+=rowH;
   }
@@ -5943,7 +5946,7 @@ function screenPlanner(){
   </div>
   <div class="pl-saved"><h4 class="mi-h" style="margin-top:0;">📱 Mis entrenamientos (en este dispositivo)</h4>
   <div class="mi-bar" style="margin:0 0 8px;"><button class="pl-btn main" id="plRecv">📥 Abrir entrenamiento recibido</button><input type="file" id="plRecvIn" style="display:none"><span class="bk-meta" id="plRecvMsg" style="margin:0;"></span></div>
-  <div class="bk-meta" style="margin:0 0 8px;">Para preparar un entrenamiento entre dos: uno lo crea y pulsa «📤 Enviar a otro entrenador» (por WhatsApp o correo). El otro lo abre aquí con «📥 Abrir entrenamiento recibido», añade su parte, pone su nombre en «👤 Responsable» y lo devuelve igual. Al abrir la versión nueva, sustituye a la anterior.</div>
+  <div class="bk-meta" style="margin:0 0 8px;">Para preparar un entrenamiento entre dos: uno lo crea y pulsa «📤 Enviar a otro entrenador»: se envía un PDF normal por WhatsApp o correo, que además lleva dentro los datos. El otro guarda ese PDF y lo abre aquí con «📥 Abrir entrenamiento recibido», añade su parte, pone su nombre en «👤 Responsable» y lo devuelve igual. Al abrir la versión nueva, sustituye a la anterior.</div>
   <div id="plLocalSaved"></div><div id="plBkBar"></div></div>
   <div class="pl-saved" id="plCloudSec"><h4 class="mi-h" style="margin-top:0;">☁️ Guardados en tu cuenta de Claude</h4><div id="plSaved"></div></div></div>`;
   const $=id=>div.querySelector('#'+id);
@@ -5971,7 +5974,7 @@ function screenPlanner(){
   $('plSend').onclick=e=>plSend(e.currentTarget,$('plMsg'));
   $('plRecv').onclick=()=>$('plRecvIn').click();
   $('plRecvIn').onchange=async()=>{ const inp=$('plRecvIn'), f=inp.files&&inp.files[0]; inp.value=''; if(!f) return; const m=$('plRecvMsg');
-    try{ await plReceive(f); }catch(e){ m.style.color='var(--crimson)'; m.textContent=e&&e.message==='copia'?'Ese archivo es una copia de seguridad: recupérala en «Mis ejercicios» → «Recuperar copia».':e&&e.message==='formato'?'Ese archivo no es un entrenamiento enviado desde la app.':locErr(e); } };
+    try{ await plReceive(f); }catch(e){ m.style.color='var(--crimson)'; m.textContent=e&&e.message==='copia'?'Ese archivo es una copia de seguridad: recupérala en «Mis ejercicios» → «Recuperar copia».':e&&e.message==='pdfsin'?'Ese PDF no lleva los datos del entrenamiento: pide que te lo envíen con «📤 Enviar a otro entrenador».':e&&e.message==='navegador'?'Tu navegador es antiguo y no puede abrir este archivo. Actualízalo e inténtalo de nuevo.':e&&e.message==='formato'?'Ese archivo no es un entrenamiento enviado desde la app.':locErr(e); } };
   $('plPdf').onclick=e=>plDownload(e.currentTarget,$('plMsg'));
   $('plNew').onclick=e=>{ const b=e.currentTarget; if(P.items.length && b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='¿Empezar uno nuevo? Pulsa otra vez'; setTimeout(()=>{ if(b.isConnected){ b.dataset.sure=''; b.textContent='🆕 Nuevo'; } },4000); return; } state.plan=plNew(); render(); window.scrollTo(0,0); };
   if($('plSave')) $('plSave').onclick=async()=>{
@@ -6055,7 +6058,19 @@ function plRefreshSaved(){
   if(lbox){ lbox.innerHTML='';
     if(!LOC.ready) lbox.innerHTML='<div class="bk-meta">Cargando…</div>';
     else if(!LOC.planes.length) lbox.innerHTML='<div class="bk-meta">Aún no has guardado ningún entrenamiento en este dispositivo.</div>';
-    else plSortSaved(LOC.planes).forEach(p=>lbox.appendChild(plSavedRow(p,()=>plOpen(p,{id:null,localId:p.id}),()=>locDelPlan(p.id))));
+    else { const all=plSortSaved(LOC.planes), row=p=>plSavedRow(p,()=>plOpen(p,{id:null,localId:p.id}),()=>locDelPlan(p.id));
+      const tabs=document.createElement('div'); tabs.className='mi-bar'; tabs.style.margin='0 0 8px';
+      tabs.appendChild(miButton('🕒 Últimos 6','pl-btn'+(state.plAll?'':' main'),()=>{ state.plAll=false; plRefreshSaved(); }));
+      tabs.appendChild(miButton('📅 Por meses ('+all.length+')','pl-btn'+(state.plAll?' main':''),()=>{ state.plAll=true; plRefreshSaved(); }));
+      lbox.appendChild(tabs);
+      if(!state.plAll){ all.slice(0,6).forEach(p=>lbox.appendChild(row(p))); if(all.length>6){ const more=document.createElement('div'); more.className='bk-meta'; more.style.marginTop='6px'; more.textContent='Hay '+(all.length-6)+' entrenamientos más: los tienes en «📅 Por meses».'; lbox.appendChild(more); } }
+      else { const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']; const groups=new Map();
+        all.forEach(p=>{ const k=/^\d{4}-\d{2}/.test(p.fecha||'')?p.fecha.slice(0,7):'sin'; if(!groups.has(k)) groups.set(k,[]); groups.get(k).push(p); });
+        const keys=[...groups.keys()].sort((x,y)=>x==='sin'?1:y==='sin'?-1:y.localeCompare(x));
+        keys.forEach((k,gi)=>{ const d=document.createElement('details'); d.className='pl-month'; if(gi===0||state.plMonth===k) d.open=true;
+          const s=document.createElement('summary'); s.textContent=(k==='sin'?'Sin fecha':MES[Number(k.slice(5,7))-1]+' '+k.slice(0,4))+' · '+groups.get(k).length+' entrenamiento'+(groups.get(k).length===1?'':'s');
+          d.appendChild(s); d.addEventListener('toggle',()=>{ if(d.open) state.plMonth=k; }); groups.get(k).forEach(p=>d.appendChild(row(p))); lbox.appendChild(d); }); }
+    }
   }
   const box=document.getElementById('plSaved'); if(!box) return; box.innerHTML='';
   const sec=document.getElementById('plCloudSec'), sb=document.getElementById('plSave');
@@ -6093,7 +6108,7 @@ function fileSave(blob,name){
   })();
 }
 function plFileName(P){ return ('Entrenamiento'+(P.numero?' '+P.numero:'')+(P.fecha?' - '+P.fecha:'')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+'.pdf'; }
-async function plPDF(P){
+async function plPDF(P,hidden){
   if(!(await jspdfLoad())) throw {code:'pdf_no_disponible'};
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
   const W=210,H=297,M=14,CW=W-2*M; let y=M;
@@ -6125,7 +6140,7 @@ async function plPDF(P){
     const blockH=Math.max(imgH,txtH)+6;
     need(Math.min(blockH,H-2*M-6)); const y0=y, pg0=doc.getNumberOfPages();
     doc.setDrawColor(232,131,58); doc.setLineWidth(1); doc.line(M,y0,M,y0+Math.min(blockH-3,H-M-6-y0)); doc.setLineWidth(0.3);
-    let iy=y0; dims.forEach((d,j)=>{ if(imgs.length>1){ doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(232,131,58); doc.text('PISTA '+(j+1),M+3,iy+3); iy+=4.5; } doc.addImage(imgs[j].src,'PNG',M+3+(IW-d[0])/2,iy,d[0],d[1]); iy+=d[1]+1; });
+    let iy=y0; dims.forEach((d,j)=>{ if(imgs.length>1){ doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(232,131,58); doc.text('PISTA '+(j+1),M+3,iy+3); iy+=4.5; } doc.addImage(imgs[j].src,imgs[j].fmt||'PNG',M+3+(IW-d[0])/2,iy,d[0],d[1]); iy+=d[1]+1; });
     if(!src){ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(54,150,130); doc.text(it.libre?'BLOQUE LIBRE':'',M+3,y0+5); }
     doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.setTextColor(25); doc.text(m+"'",W-M,y0+5,{align:'right'});
     if(st){ doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text(st+'–'+en,W-M,y0+10,{align:'right'}); }
@@ -6138,6 +6153,7 @@ async function plPDF(P){
   if(!P.items.length){ doc.setFontSize(11); doc.setTextColor(100); doc.text('Sin ejercicios.',M,y+5); }
   const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(150);
     doc.text('Palencia Basket · página '+p+' de '+n,M,H-7); doc.text('O atacante · X defensor · E entrenador · — movimiento · - - pase',W-M,H-7,{align:'right'}); }
+  doc.setProperties({title:'Entrenamiento'+(P.numero?' '+P.numero:''),author:'Palencia Basket',creator:'FEB Stats Lab'}); if(hidden) doc.setProperties({title:'Entrenamiento'+(P.numero?' '+P.numero:''),author:'Palencia Basket',creator:'FEB Stats Lab',subject:hidden});
   return doc.output('blob');
 }
 async function plDownload(b,msg){
@@ -6155,6 +6171,27 @@ function plShareData(P){
   const items=P.items.map(it=>{ const o=plItemClean(it); if(!it.libre&&!it.rapido){ const x=plFind(it.num); if(x) o.snap=plSnap(x); } return o; });
   return {app:'FEB Stats Lab',tipo:'entrenamiento',v:1,enviado:new Date().toISOString(),plan:{shareId:P.shareId,fecha:P.fecha||'',hora:P.hora||'',numero:P.numero||'',jugadores:P.jugadores||'',duracion:P.duracion||'',items}};
 }
+// Datos del entrenamiento escondidos dentro del PDF (campo «Asunto»): el PDF se ve normal en WhatsApp y la app puede leerlo.
+const b64FromBytes=u=>{ let s=''; for(let i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); };
+const bytesFromB64=b=>{ const s=atob(b); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++) u[i]=s.charCodeAt(i); return u; };
+async function plPack(obj){
+  const raw=new TextEncoder().encode(JSON.stringify(obj));
+  if(typeof CompressionStream==='function'){ try{ const z=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); return 'PBZ1-'+b64FromBytes(z); }catch(e){} }
+  return 'PBJ1-'+b64FromBytes(raw);
+}
+async function plUnpack(s){
+  const m=/^PB([ZJ])1-([A-Za-z0-9+\/=]+)$/.exec(s); if(!m) throw new Error('formato');
+  let u=bytesFromB64(m[2]);
+  if(m[1]==='Z'){ if(typeof DecompressionStream!=='function') throw new Error('navegador'); u=new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+  return JSON.parse(new TextDecoder().decode(u));
+}
+async function plReadFile(file){
+  const buf=new Uint8Array(await file.arrayBuffer());
+  const head=String.fromCharCode.apply(null,buf.subarray(0,5));
+  if(head==='%PDF-'){ let s=''; for(let i=0;i<buf.length;i+=0x8000) s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));
+    const m=/\/Subject \((PB[ZJ]1-[A-Za-z0-9+\/=]+)\)/.exec(s); if(!m) throw new Error('pdfsin'); return await plUnpack(m[1]); }
+  try{ return JSON.parse(new TextDecoder().decode(buf)); }catch(e){ throw new Error('formato'); }
+}
 async function plSend(b,msg){
   const P=state.plan; const say=(t,ok)=>{ if(msg){ msg.style.color=ok?'#36C9B0':'var(--crimson)'; msg.textContent=t; } };
   if(!P.items.length){ say('El entrenamiento está vacío.'); return; }
@@ -6162,9 +6199,9 @@ async function plSend(b,msg){
   try{
     const data=plShareData(P);
     if(P.localId) await locSavePlan(P).catch(()=>{});
-    const name=plFileName(P).replace(/\.pdf$/,'')+'.json';
-    const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
-    let file=null; try{ file=new File([blob],name,{type:'application/json'}); }catch(e){}
+    const name=plFileName(P);
+    const blob=await plPDF(P,await plPack(data));
+    let file=null; try{ file=new File([blob],name,{type:'application/pdf'}); }catch(e){}
     if(file && navigator.canShare && navigator.canShare({files:[file]})){
       try{ await navigator.share({files:[file],title:name,text:'Entrenamiento de Palencia Basket. Ábrelo en la app: Entrenamientos → «📥 Abrir entrenamiento recibido».'}); say('✓ Enviado. Tu compañero lo abre en Entrenamientos → «📥 Abrir entrenamiento recibido».',true); b.disabled=false; return; }
       catch(e){ if(e&&e.name==='AbortError'){ b.disabled=false; return; } }
@@ -6176,7 +6213,7 @@ async function plSend(b,msg){
 }
 async function plReceive(file){
   await locStart();
-  let d; try{ d=JSON.parse(await file.text()); }catch(e){ throw new Error('formato'); }
+  const d=await plReadFile(file);
   if(d&&d.tipo==='copia-dispositivo') throw new Error('copia');
   if(!d||d.tipo!=='entrenamiento'||!d.plan||!Array.isArray(d.plan.items)) throw new Error('formato');
   const p=d.plan;
