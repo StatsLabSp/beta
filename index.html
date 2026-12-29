@@ -2317,6 +2317,7 @@ function render(){
 function screenArea(){
   const div=document.createElement('div');
   div.innerHTML=`${logoHTML(160)}<h1 class="headline" style="text-align:center;">Stats Lab</h1><p class="sub" style="text-align:center;">Elige el ámbito de competición.</p>`;
+  { const top=document.createElement('div'); top.style.cssText='display:flex;justify-content:flex-end;margin:-8px 0 8px;'; const out=document.createElement('button'); out.className='sb-step'; out.style.cursor='pointer'; out.style.font='inherit'; out.textContent='🔑 Cambiar contraseña'; out.onclick=()=>{ state.unlocked=false; state.appMode=null; state.area=null; state.scope=null; state.master=false; state.bank=null; state.fbcylUnlocked=false; state.fbcyl=null; state.season=null; state.acad=null; render(); window.scrollTo(0,0); }; top.appendChild(out); div.insertBefore(top,div.firstChild); }
   const grid=document.createElement('div'); grid.className='grid leagues'; grid.style.marginTop='16px';
   const a=document.createElement('button'); a.className='btn league-card';
   a.innerHTML=`<span class="tag">Nacional</span><h3>Competiciones FEB</h3><p>Primera FEB, Segunda FEB y resto de ligas FEB · temporadas 2025-26 y 2026-27.</p>`;
@@ -4876,6 +4877,7 @@ function bankBar(){
     if(state.bank!=='nuevo'){ const n=document.createElement('button'); n.className='sb-step'; n.style.cursor='pointer'; n.style.font='inherit'; n.textContent='➕ Introducir ejercicio'; n.onclick=()=>{ state.ne=neNew(); state.neMsg=''; state.bank='nuevo'; render(); window.scrollTo(0,0); }; w.appendChild(n); }
     if(state.bank!=='plan'){ const pl=document.createElement('button'); pl.className='sb-step'; pl.style.cursor='pointer'; pl.style.font='inherit'; pl.textContent='🗓 Entrenamientos'; pl.onclick=()=>{ state.bank='plan'; render(); window.scrollTo(0,0); }; w.appendChild(pl); }
     if(state.bank!=='admin'){ const a=document.createElement('button'); a.className='sb-step'; a.style.cursor='pointer'; a.style.font='inherit'; a.textContent='🗂 Banco (administrar)'; a.onclick=()=>{ state.bank='admin'; render(); window.scrollTo(0,0); }; w.appendChild(a); }
+    { const out=document.createElement('button'); out.className='sb-step'; out.style.cursor='pointer'; out.style.font='inherit'; out.textContent='🔑 Cambiar contraseña'; out.onclick=()=>{ if(state.bank==='movEd'||state.bank==='ppEd'||state.bank==='rapido'||state.bank==='nuevo') tbClose(); state.unlocked=false; state.appMode=null; state.area=null; state.scope=null; state.master=false; state.bank=null; state.fbcylUnlocked=false; state.fbcyl=null; state.season=null; state.acad=null; render(); window.scrollTo(0,0); }; w.appendChild(out); }
   }
   div.appendChild(t); div.appendChild(w); return div;
 }
@@ -5612,6 +5614,10 @@ const MI_CSS=`
 .ent-av{border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:10px 0;background:var(--panel);font-size:14px;line-height:1.45;}
 .ent-av.warn{border-color:#F2A93B;background:rgba(242,169,59,.10);}
 .ent-av.info>summary{cursor:pointer;}
+.ent-info-link{background:none;border:0;color:var(--ink-dim);font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:6px 10px;}
+.ent-info-link:hover{color:var(--amber);}
+.ent-modal{font-size:14px;line-height:1.5;color:var(--ink);max-width:520px;}
+.ent-modal p{margin:8px 0;} .ent-modal ul{margin:4px 0 8px;padding-left:20px;}
 .ent-av p{margin:8px 0;} .ent-av ul{margin:4px 0 8px;padding-left:20px;}
 .pl-month{border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:0 0 8px;}
 .pl-month>summary{cursor:pointer;padding:6px 0;font-weight:600;color:#e8833a;}
@@ -6736,14 +6742,17 @@ function pbBrand(){
   const on=!!(state.unlocked && state.scope==='entreno');
   document.body.classList.toggle('pb-theme',on);
   if(on && !document.getElementById('pbCss')){ const s=document.createElement('style'); s.id='pbCss'; s.textContent=`
-body.pb-theme{--bg:#170d30;--panel:#21144a;--panel-2:#2a1a5a;--line:#3f2b78;--amber:#f39200;--amber-dim:#8a5300;--ink:#f6f2ff;--ink-dim:#b7abde;background:radial-gradient(1100px 520px at 50% -180px,#3d2585 0%,#170d30 62%) fixed,#170d30;}
-body.pb-theme::after{content:'';position:fixed;right:-70px;bottom:-60px;width:340px;height:340px;background:url(${PZ_LOGO}) no-repeat center/contain;opacity:.05;pointer-events:none;z-index:0;}
+body.pb-theme{--bg:#241a4a;--panel:rgba(48,34,100,.72);--panel-2:rgba(58,42,118,.75);--line:rgba(160,140,230,.22);--amber:#f39200;--amber-dim:#8a5300;--ink:#f7f4ff;--ink-dim:#c3b8e6;background:linear-gradient(160deg,#2d2160 0%,#261b52 45%,#1f1745 100%) fixed,#241a4a;}
+body.pb-theme::before{content:'';position:fixed;left:50%;top:50%;width:min(118vw,880px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(-14deg);background:url(${PZ_LOGO}) no-repeat center/contain;opacity:.17;filter:blur(4px) saturate(.9);pointer-events:none;z-index:0;}
+body.pb-theme::after{content:'';position:fixed;inset:0;background:radial-gradient(900px 500px at 15% 0%,rgba(243,146,0,.07),transparent 60%),radial-gradient(800px 600px at 100% 100%,rgba(155,140,255,.10),transparent 60%);pointer-events:none;z-index:0;}
 body.pb-theme .wrap{position:relative;z-index:1;}
-body.pb-theme .scoreboard{background:linear-gradient(180deg,#2c1b60,#1d1242);border-color:#4d3596;}
+body.pb-theme .scoreboard{background:rgba(44,30,96,.78);border-color:rgba(160,140,230,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);}
 body.pb-theme .sb-title{color:#f39200;}
 body.pb-theme .btn,body.pb-theme .bk-in{background:var(--panel);}
-body.pb-theme .league-card{background:linear-gradient(180deg,#24164f,#1c113f);}
+body.pb-theme .league-card{background:rgba(50,36,104,.70);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);}
 body.pb-theme .bk-save{background:#f39200;border-color:#f39200;color:#1b0f3a;}
+body.pb-theme .an-box{background:#2a1d5c;}
+body.pb-theme .an-ov{background:rgba(12,6,30,.78);}
 .pb-hero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:6px 0 8px;}
 .pb-hero img{width:132px;height:auto;filter:drop-shadow(0 8px 22px rgba(0,0,0,.45));}
 .pb-hero .t1{font-family:'Oswald',sans-serif;font-weight:700;font-size:clamp(26px,6vw,38px);letter-spacing:.04em;color:#fff;margin-top:8px;line-height:1;}
@@ -6776,25 +6785,39 @@ function entrenoAvisos(){
       bar.appendChild(miButton('Recordármelo mañana','pl-btn',()=>{ bkCfgSet({pospuesto:Date.now()+86400000}); draw(); }));
       bar.appendChild(msg); r.appendChild(bar); box.appendChild(r);
     }
-    // 2) Aviso informativo (plegable)
-    const a=document.createElement('details'); a.className='ent-av info'; if(!c.avisoOk) a.open=true;
-    a.innerHTML=`<summary><b>ℹ️ Dónde se guardan tus cosas</b>${d!==null?` <span class="bk-meta" style="margin:0;">· última copia hace ${d===0?'menos de un día':d+' día'+(d===1?'':'s')}</span>`:''}</summary>
-      <p>Tus ejercicios (M1, M2…), entrenamientos y movimientos se guardan <b>solo en este móvil</b>, dentro del navegador. Cada entrenador tiene los suyos: aunque entréis con la misma contraseña, no se comparten (para pasar un entrenamiento usa «📤 Enviar a otro entrenador»). Las actualizaciones de la app <b>no</b> borran nada.</p>
-      <p><b>Se pueden perder si:</b></p>
-      <ul><li>borras los datos o el historial del navegador, o usas el modo incógnito;</li><li>cambias de móvil o de navegador (por ejemplo, de Chrome a Safari);</li><li>cambia la dirección web de la app;</li><li>en <b>iPhone (Safari)</b>, si pasas unos 7 días sin abrir la app. Para evitarlo, añádela a la pantalla de inicio: botón Compartir → «Añadir a pantalla de inicio».</li></ul>
-      <p>Para no perder nada, <b>descarga la copia de seguridad</b> de vez en cuando y guárdala. Con ella lo recuperas todo en cualquier móvil (Mis ejercicios → «⬆️ Recuperar copia»).</p>`;
-    const cfg=document.createElement('div'); cfg.className='mi-bar'; cfg.style.alignItems='center';
-    const lab=document.createElement('label'); lab.className='bk-meta'; lab.style.margin='0'; lab.textContent='Recordarme hacer copia:';
-    const sel=document.createElement('select'); sel.className='bk-in'; sel.style.cssText='width:auto;margin:0;';
-    [[0,'Nunca'],[3,'Cada 3 días'],[7,'Cada semana'],[15,'Cada 15 días'],[30,'Cada mes']].forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; if(Number(c.cada)===v) o.selected=true; sel.appendChild(o); });
-    sel.onchange=()=>{ bkCfgSet({cada:Number(sel.value)}); draw(); };
-    cfg.appendChild(lab); cfg.appendChild(sel);
-    cfg.appendChild(miButton('⬇️ Descargar copia','pl-btn',async b=>{ b.disabled=true; try{ await locBackup(); draw(); }catch(e){ b.disabled=false; } }));
-    if(!c.avisoOk) cfg.appendChild(miButton('Entendido','pl-btn main',()=>{ bkCfgSet({avisoOk:true}); draw(); }));
-    a.appendChild(cfg); box.appendChild(a);
   };
   box._draw=draw; draw(); locStart().then(()=>{ if(box.isConnected) draw(); });
   return box;
+}
+function entInfoOpen(){
+  movStyle(); const old=document.getElementById('entInfo'); if(old) old.remove();
+  const c=bkCfg(), d=bkDias(c.ultima);
+  const ov=document.createElement('div'); ov.className='an-ov'; ov.id='entInfo';
+  ov.innerHTML=`<div class="an-box ent-modal" role="dialog" aria-modal="true" aria-label="Dónde se guardan tus cosas"><div class="an-head"><b>ℹ️ Dónde se guardan tus cosas</b><span style="flex:1"></span><button class="pl-btn" id="eiX" aria-label="Cerrar">✕</button></div>
+      <p>Tus ejercicios (M1, M2…), entrenamientos y movimientos se guardan <b>solo en este móvil</b>, dentro del navegador. Cada entrenador tiene los suyos: aunque entréis con la misma contraseña, no se comparten (para pasar un entrenamiento usa «📤 Enviar a otro entrenador»). Las actualizaciones de la app <b>no</b> borran nada.</p>
+      <p><b>Se pueden perder si:</b></p>
+      <ul><li>borras los datos o el historial del navegador, o usas el modo incógnito;</li><li>cambias de móvil o de navegador (por ejemplo, de Chrome a Safari);</li><li>cambia la dirección web de la app;</li><li>en <b>iPhone (Safari)</b>, si pasas unos 7 días sin abrir la app. Para evitarlo, añádela a la pantalla de inicio: botón Compartir → «Añadir a pantalla de inicio».</li></ul>
+      <p>Para no perder nada, <b>descarga la copia de seguridad</b> de vez en cuando y guárdala. Con ella lo recuperas todo en cualquier móvil (Mis ejercicios → «⬆️ Recuperar copia»).</p>
+      <p class="bk-meta" style="margin:6px 0;">${d===null?'Todavía no has hecho ninguna copia de seguridad.':'Última copia: hace '+(d===0?'menos de un día':d+' día'+(d===1?'':'s'))+'.'}</p></div>`;
+  const box=ov.querySelector('.an-box');
+  const cfg=document.createElement('div'); cfg.className='mi-bar'; cfg.style.alignItems='center';
+  const lab=document.createElement('label'); lab.className='bk-meta'; lab.style.margin='0'; lab.textContent='Recordarme hacer copia:';
+  const sel=document.createElement('select'); sel.className='bk-in'; sel.style.cssText='width:auto;margin:0;';
+  [[0,'Nunca'],[3,'Cada 3 días'],[7,'Cada semana'],[15,'Cada 15 días'],[30,'Cada mes']].forEach(([v,t])=>{ const o=document.createElement('option'); o.value=v; o.textContent=t; if(Number(c.cada)===v) o.selected=true; sel.appendChild(o); });
+  sel.onchange=()=>{ bkCfgSet({cada:Number(sel.value)}); const w=document.getElementById('entAvisos'); if(w&&w._draw) w._draw(); };
+  cfg.appendChild(lab); cfg.appendChild(sel);
+  const msg=document.createElement('span'); msg.className='bk-meta'; msg.style.margin='0';
+  cfg.appendChild(miButton('⬇️ Descargar copia','pl-btn main',async b=>{ b.disabled=true; try{ await locBackup(); msg.style.color='#36C9B0'; msg.textContent='✓ Copia descargada.'; const w=document.getElementById('entAvisos'); if(w&&w._draw) w._draw(); }catch(e){ msg.style.color='var(--crimson)'; msg.textContent=e&&e.code==='declined'?'Descarga cancelada.':'No se ha podido descargar.'; } b.disabled=false; }));
+  cfg.appendChild(msg); box.appendChild(cfg);
+  document.body.appendChild(ov);
+  const close=()=>{ ov.remove(); document.removeEventListener('keydown',esc); }; const esc=e=>{ if(e.key==='Escape') close(); };
+  document.addEventListener('keydown',esc); ov.addEventListener('click',e=>{ if(e.target===ov) close(); }); ov.querySelector('#eiX').onclick=close;
+  bkCfgSet({avisoOk:true});
+}
+function entInfoLink(){
+  const w=document.createElement('div'); w.style.cssText='text-align:center;margin:22px 0 6px;';
+  const b=document.createElement('button'); b.type='button'; b.className='ent-info-link'; b.textContent='ℹ️ Dónde se guardan tus cosas'; b.onclick=entInfoOpen;
+  w.appendChild(b); return w;
 }
 function screenEntreno(){
   bkStart();
@@ -6817,7 +6840,7 @@ function screenEntreno(){
   grid.appendChild(a); grid.appendChild(n); grid.appendChild(miCard()); grid.appendChild(b); grid.appendChild(mvc); const ppc=document.createElement('button'); ppc.className='btn league-card'; ppc.style.borderColor='#f2c14e';
   ppc.innerHTML=`<span class="tag" style="background:#f2c14e;border-color:#f2c14e;color:#1b1240;">Partidos</span><h3>📋 Preparación de partidos</h3><p>Cada partido con fecha, plan de partido y pizarras. En minibasket, cuadro de jugadores por periodos.</p>`;
   ppc.onclick=()=>{ state.bank='pp'; render(); window.scrollTo(0,0); };
-  grid.appendChild(ppc); div.appendChild(grid); return div;
+  grid.appendChild(ppc); div.appendChild(grid); div.appendChild(entInfoLink()); return div;
 }
 render();
 </script>
