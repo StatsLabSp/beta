@@ -6817,8 +6817,9 @@ function entInfoOpen(){
 function entInfoLink(){
   const w=document.createElement('div'); w.style.cssText='text-align:center;margin:22px 0 6px;';
   const b=document.createElement('button'); b.type='button'; b.className='ent-info-link'; b.textContent='ℹ️ Dónde se guardan tus cosas'; b.onclick=entInfoOpen;
-  w.appendChild(b); return w;
+  w.appendChild(b); const v=document.createElement('div'); v.className='bk-meta'; v.style.cssText='margin:4px 0 0;font-size:11px;opacity:.7;'; v.textContent='Versión de la app: '+APP_VERSION; w.appendChild(v); return w;
 }
+const APP_VERSION='29/12/2026 · 18:35';
 function screenEntreno(){
   bkStart();
   const div=document.createElement('div');
