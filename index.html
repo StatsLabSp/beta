@@ -2286,7 +2286,8 @@ function render(){
   if(!state.unlocked && state._wasIn){ state._wasIn=false; const d=accRead(); d.ultimo=''; accWrite(d); }
   if(!state.unlocked){ state.bank=null; state.bf=null; state.plan=null; state.mi=null; state.ne=null; app.appendChild(screenLock()); return; }
   if(state.appMode==='maristas'){ app.appendChild(screenMaristas()); return; }
-  if(state.bank){ if((state.bank==='admin'||state.bank==='validar') && !state.master) state.bank='ver'; if(['plan','mios','crear','nuevo','rapido','mov','movEd','pp','ppEd'].includes(state.bank) && !miAllowed()) state.bank='ver'; app.appendChild(bankBar()); app.appendChild(state.bank==='pp'?screenPP():state.bank==='ppEd'?screenPPEd():state.bank==='mov'?screenMov():state.bank==='movEd'?screenMovEd():state.bank==='nuevo'?screenBankNew():state.bank==='rapido'?screenRapido():state.bank==='plan'?screenPlanner():state.bank==='mios'?screenMios():state.bank==='crear'?screenCrear():state.bank==='validar'?screenValidar():screenBank()); return; }
+  if(state.bank){ if((state.bank==='admin'||state.bank==='validar') && !state.master) state.bank='ver'; if(['plan','mios','crear','nuevo','rapido','mov','movEd','pp','ppEd','pzb'].includes(state.bank) && !miAllowed()) state.bank='ver'; app.appendChild(bankBar()); if(state.bank==='pzb'){ app.appendChild(screenPzb()); return; }
+      app.appendChild(state.bank==='pp'?screenPP():state.bank==='ppEd'?screenPPEd():state.bank==='mov'?screenMov():state.bank==='movEd'?screenMovEd():state.bank==='nuevo'?screenBankNew():state.bank==='rapido'?screenRapido():state.bank==='plan'?screenPlanner():state.bank==='mios'?screenMios():state.bank==='crear'?screenCrear():state.bank==='validar'?screenValidar():screenBank()); return; }
   // Cada contraseña da acceso a un solo ámbito: Naismith → Competiciones FEB · Maristas → FBCyL
   const scopeArea=(state.scope==='junior'||state.scope==='mini')?'fbcyl':state.scope;
   if(state.scope && state.area!==scopeArea){ state.area=scopeArea; if(scopeArea==='fbcyl'){ state.fbcylUnlocked=true; if(!state.fbcyl) state.fbcyl='menu'; } }
@@ -2351,7 +2352,11 @@ function screenArea(){
     const ppc=document.createElement('button'); ppc.className='btn league-card'; ppc.style.borderColor='#f2c14e';
     ppc.innerHTML=`<span class="tag" style="background:#f2c14e;border-color:#f2c14e;color:#1b1240;">Partidos</span><h3>📋 Preparación de partidos</h3><p>Cada partido con fecha, plan de partido y pizarras. En minibasket, cuadro de jugadores por periodos.</p>`;
     ppc.onclick=()=>{ state.bank='pp'; render(); window.scrollTo(0,0); };
-    grid.appendChild(ppc); }
+    grid.appendChild(ppc);
+    const pzc=document.createElement('button'); pzc.className='btn league-card'; pzc.style.borderColor='#5aa9ff';
+    pzc.innerHTML=`<span class="tag" style="background:#5aa9ff;border-color:#5aa9ff;color:#0b1220;">Pizarra</span><h3>🖍 Pizarra</h3><p>Pizarra a pantalla completa en horizontal para explicar en la pista o en el vestuario: dibujar, borrar y pasar de una pista a otra.</p>`;
+    pzc.onclick=()=>{ state.bank='pzb'; render(); };
+    grid.appendChild(pzc); }
   div.appendChild(grid);
   return div;
 }
@@ -5619,6 +5624,36 @@ const MI_CSS=`
 .ent-modal{font-size:14px;line-height:1.5;color:var(--ink);max-width:520px;}
 .ent-modal p{margin:8px 0;} .ent-modal ul{margin:4px 0 8px;padding-left:20px;}
 .ent-av p{margin:8px 0;} .ent-av ul{margin:4px 0 8px;padding-left:20px;}
+.pzb-full{position:fixed;inset:0;z-index:9000;background:#efd9b8;display:flex;overflow:hidden;touch-action:none;}
+.pzb-host{position:absolute;inset:0;}
+.pzb-host.notools div.left-2,.pzb-host div.right-2.bottom-2{display:none!important;}
+.pzb-ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;}
+.pzb-ink.on{pointer-events:auto;cursor:crosshair;}
+.pzb-ink.erase{cursor:cell;}
+.pzb-top{position:absolute;top:8px;left:8px;right:8px;display:flex;align-items:center;gap:10px;z-index:4;pointer-events:none;}
+.pzb-top>*{pointer-events:auto;}
+.pzb-seg{display:flex;opacity:.9;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden;background:rgba(27,18,64,.85);}
+.pzb-seg button{border:0;background:transparent;color:#e9e3ff;font:inherit;font-size:13px;font-weight:700;padding:7px 12px;cursor:pointer;}
+.pzb-seg button.on{background:#f39200;color:#1b0f3a;}
+.pzb-count{margin-left:auto;background:rgba(27,18,64,.85);color:#fff;font-weight:700;font-size:13px;padding:6px 10px;border-radius:99px;}
+.pzb-x{background:rgba(27,18,64,.85);color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:99px;width:38px;height:38px;font-size:18px;cursor:pointer;}
+.pzb-mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:8px;z-index:4;opacity:.82;transition:opacity .15s;}
+.pzb-mid:hover,.pzb-mid:focus-within{opacity:1;}
+.pzb-mid.ghost{opacity:.12;pointer-events:none;}
+.pzb-grip{color:#fff;background:rgba(27,18,64,.75);border-radius:10px;padding:2px 10px;font-size:14px;letter-spacing:-2px;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;}
+.pzb-full.half .pzb-mid{left:auto;right:12px;transform:translateY(-50%);}
+.pzb-b{position:relative;width:48px;height:48px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(27,18,64,.88);color:#fff;font-size:24px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+.pzb-b.on{background:#f39200;border-color:#fff;}
+.pzb-b.sm{width:40px;height:40px;font-size:16px;}
+.pzb-b i{position:absolute;right:2px;bottom:2px;width:14px;height:14px;border-radius:50%;border:2px solid #fff;}
+.pzb-nav{display:flex;gap:8px;margin-top:6px;}
+.pzb-pop{position:absolute;z-index:6;background:#2a1d5c;border:1px solid #f39200;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:10px;max-width:250px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+.pzb-col{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.6);cursor:pointer;}
+.pzb-col.on{border-color:#fff;box-shadow:0 0 0 3px #f39200;}
+.pzb-del{background:#e05555;color:#fff;border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer;}
+.pzb-hint{font-size:12px;color:#cfc6ef;flex-basis:100%;}
+.pzb-rot{position:absolute;inset:0;z-index:8;background:rgba(20,12,45,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;font-size:16px;line-height:1.5;padding:20px;}
+.pzb-rot[hidden],.pzb-pop[hidden]{display:none;}
 .pl-month{border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:0 0 8px;}
 .pl-month>summary{cursor:pointer;padding:6px 0;font-weight:600;color:#e8833a;}
 .pl-txt p b{color:var(--ink);}
@@ -6067,6 +6102,89 @@ async function movPDF(mv){
   }
   const n=doc.getNumberOfPages(); for(let p=1;p<=n;p++){ doc.setPage(p); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(150); doc.text('Palencia Baloncesto · página '+p+' de '+n,M,H-7); }
   return doc.output('blob');
+}
+// ================= PIZARRA LIBRE (pantalla completa, horizontal) =================
+const PZB={ed:null,boards:null,i:0,tool:null,color:'#e53935',tools:false,save:0};
+const PZB_COLORS=[['#e53935','Rojo'],['#1e63d6','Azul'],['#fbc02d','Amarillo'],['#2e9e44','Verde'],['#111111','Negro']];
+async function pzbLoad(){ await locStart(); const d=await locGet('pizarraLibre'); PZB.boards=(d&&Array.isArray(d.boards)&&d.boards.length)?d.boards:[{t:null,ink:[],pista:'entera'}]; PZB.i=Math.min(Number(d&&d.i)||0,PZB.boards.length-1); }
+function pzbSave(){ clearTimeout(PZB.save); PZB.save=setTimeout(()=>{ try{ locPut('pizarraLibre',{boards:PZB.boards,i:PZB.i}); }catch(e){} },400); }
+function pzbSync(){ if(PZB.ed){ try{ PZB.boards[PZB.i].t=PZB.ed.valor(); }catch(e){} } }
+function screenPzb(){
+  const div=document.createElement('div'); div.className='pzb-full'; div.innerHTML='<div class="bk-note" style="margin:auto;">Cargando pizarra…</div>';
+  Promise.all([tbLoad(),pzbLoad()]).then(([ok])=>{ if(!div.isConnected) return; if(!ok){ div.innerHTML='<div class="bk-note" style="margin:auto;">No se ha podido cargar la pizarra.</div>'; return; } pzbBuild(div); });
+  try{ const el=document.documentElement; if(el.requestFullscreen&&!document.fullscreenElement) el.requestFullscreen({navigationUI:'hide'}).then(()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(e){} }).catch(()=>{}); }catch(e){}
+  return div;
+}
+function pzbExit(){ pzbSync(); pzbSave(); if(PZB.ed){ try{ PZB.ed.cerrar(); }catch(e){} PZB.ed=null; } try{ if(document.fullscreenElement) document.exitFullscreen(); screen.orientation&&screen.orientation.unlock&&screen.orientation.unlock(); }catch(e){} window.removeEventListener('resize',PZB.onResize); state.bank=null; render(); window.scrollTo(0,0); }
+function pzbBuild(div){
+  tbClose();
+  div.innerHTML=`<div class="pzb-host notools" id="pzbHost"></div><canvas class="pzb-ink" id="pzbInk"></canvas>
+    <div class="pzb-top"><div class="pzb-seg" role="group" aria-label="Tipo de campo"><button type="button" data-p="entera">Campo entero</button><button type="button" data-p="media">Medio campo</button></div>
+      <span class="pzb-count" id="pzbCount"></span><button type="button" class="pzb-x" id="pzbX" aria-label="Salir de la pizarra">✕</button></div>
+    <div class="pzb-mid" id="pzbMid">
+      <div class="pzb-grip" id="pzbGrip" title="Arrastra para mover los botones" aria-label="Mover los botones">⋮⋮</div>
+      <button type="button" class="pzb-b" id="pzbPen" aria-label="Escribir (mantén pulsado para elegir color)"><span>✏️</span><i id="pzbDot"></i></button>
+      <button type="button" class="pzb-b" id="pzbErase" aria-label="Goma (mantén pulsado para borrar todo)"><span>🧽</span></button>
+      <button type="button" class="pzb-b" id="pzbTools" aria-label="Herramientas de la pizarra: jugadores, pases, material…"><span>🧰</span></button>
+      <div class="pzb-nav"><button type="button" class="pzb-b sm" id="pzbPrev" aria-label="Pizarra anterior">◀</button><button type="button" class="pzb-b sm" id="pzbNext" aria-label="Pizarra siguiente (crea una nueva al final)">▶</button></div>
+    </div>
+    <div class="pzb-pop" id="pzbPop" hidden></div>
+    <div class="pzb-rot" id="pzbRot" hidden><div>📱↻<br><b>Gira el móvil</b><br>La pizarra está pensada para usarla en horizontal.</div><button type="button" class="pl-btn" id="pzbRotOk">Usar en vertical igualmente</button></div>`;
+  const $=id=>div.querySelector('#'+id), host=$('pzbHost'), ink=$('pzbInk'), pop=$('pzbPop');
+  const mount=()=>{ if(PZB.ed){ try{ PZB.ed.cerrar(); }catch(e){} PZB.ed=null; } host.innerHTML='';
+    const B=PZB.boards[PZB.i]; let t=B.t?anClone(B.t):null;
+    PZB.ed=window.PizarraFEB.montar(host,{tablero:t,lleno:true,onChange:()=>{ pzbSync(); pzbSave(); }});
+    if(!B.t||B.t.pista!==(B.pista==='media'?'media':'entera')||B.t.giro!==90){ const v=PZB.ed.valor(); v.pista=B.pista==='media'?'media':'entera'; v.giro=90; try{ PZB.ed.cerrar(); }catch(e){} host.innerHTML=''; PZB.ed=window.PizarraFEB.montar(host,{tablero:v,lleno:true,onChange:()=>{ pzbSync(); pzbSave(); }}); B.t=v; }
+    host.classList.toggle('notools',!PZB.tools);
+    div.classList.toggle('half',B.pista==='media');
+    [...div.querySelectorAll('.pzb-seg button')].forEach(b=>{ const on=b.dataset.p===(B.pista||'entera'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    $('pzbCount').textContent=(PZB.i+1)+' / '+PZB.boards.length;
+    sizeInk(); drawInk(); pzbSave(); };
+  // ---- tinta ----
+  let dpr=1;
+  const sizeInk=()=>{ const r=div.getBoundingClientRect(); dpr=Math.min(3,window.devicePixelRatio||1); ink.width=Math.round(r.width*dpr); ink.height=Math.round(r.height*dpr); drawInk(); };
+  const drawInk=()=>{ const g=ink.getContext('2d'); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,ink.width,ink.height); const W=ink.width,H=ink.height, S=Math.min(W,H);
+    (PZB.boards[PZB.i].ink||[]).forEach(s=>{ if(!s.pts||!s.pts.length) return; g.globalCompositeOperation=s.e?'destination-out':'source-over'; g.strokeStyle=s.c||'#e53935'; g.fillStyle=s.c||'#e53935'; g.lineWidth=s.w*S; g.lineCap='round'; g.lineJoin='round';
+      g.beginPath(); s.pts.forEach((p,k)=>{ const x=p[0]*W,y=p[1]*H; if(k) g.lineTo(x,y); else g.moveTo(x,y); }); if(s.pts.length===1){ g.arc(s.pts[0][0]*W,s.pts[0][1]*H,s.w*S/2,0,Math.PI*2); g.fill(); } else g.stroke(); });
+    g.globalCompositeOperation='source-over'; };
+  let cur=null;
+  const pt=e=>{ const r=ink.getBoundingClientRect(); return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]; };
+  ink.addEventListener('pointerdown',e=>{ if(!PZB.tool) return; e.preventDefault(); ink.setPointerCapture(e.pointerId); closePop();
+    $('pzbMid').classList.add('ghost'); cur={c:PZB.color,w:PZB.tool==='erase'?0.06:0.008,e:PZB.tool==='erase',pts:[pt(e)]}; (PZB.boards[PZB.i].ink=PZB.boards[PZB.i].ink||[]).push(cur); drawInk(); });
+  ink.addEventListener('pointermove',e=>{ if(!cur) return; e.preventDefault(); const p=pt(e), l=cur.pts[cur.pts.length-1]; if(Math.hypot((p[0]-l[0])*ink.width,(p[1]-l[1])*ink.height)>2*dpr){ cur.pts.push(p); drawInk(); } });
+  const end=()=>{ $('pzbMid').classList.remove('ghost'); if(!cur) return; cur.pts=cur.pts.map(p=>[Math.round(p[0]*1e4)/1e4,Math.round(p[1]*1e4)/1e4]); cur=null; pzbSave(); };
+  ink.addEventListener('pointerup',end); ink.addEventListener('pointercancel',end);
+  const setTool=t=>{ PZB.tool=t; if(t){ PZB.tools=false; host.classList.add('notools'); } ink.classList.toggle('on',!!t); ink.classList.toggle('erase',t==='erase');
+    $('pzbPen').classList.toggle('on',t==='pen'); $('pzbErase').classList.toggle('on',t==='erase'); $('pzbTools').classList.toggle('on',PZB.tools); $('pzbDot').style.background=PZB.color; };
+  // ---- pulsación larga ----
+  const longPress=(btn,onTap,onLong)=>{ let tm=0,fired=false;
+    btn.addEventListener('pointerdown',()=>{ fired=false; tm=setTimeout(()=>{ fired=true; onLong(); },450); });
+    const cancel=()=>clearTimeout(tm); btn.addEventListener('pointerup',cancel); btn.addEventListener('pointerleave',cancel); btn.addEventListener('pointercancel',cancel);
+    btn.addEventListener('contextmenu',e=>e.preventDefault());
+    btn.addEventListener('click',e=>{ if(fired){ e.preventDefault(); return; } onTap(); }); };
+  const closePop=()=>{ pop.hidden=true; pop.innerHTML=''; };
+  const openPop=(btn,build)=>{ pop.innerHTML=''; build(pop); pop.hidden=false; const r=btn.getBoundingClientRect(), d=div.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight;
+    let x=r.left-d.left-w-10; if(x<6) x=r.right-d.left+10; pop.style.left=x+'px'; pop.style.top=Math.max(6,Math.min(d.height-h-6,r.top-d.top+r.height/2-h/2))+'px'; };
+  longPress($('pzbPen'),()=>{ closePop(); setTool(PZB.tool==='pen'?null:'pen'); },()=>openPop($('pzbPen'),p=>{ PZB_COLORS.forEach(([c,n])=>{ const b=document.createElement('button'); b.type='button'; b.className='pzb-col'+(c===PZB.color?' on':''); b.style.background=c; b.setAttribute('aria-label',n); b.title=n; b.onclick=()=>{ PZB.color=c; closePop(); setTool('pen'); }; p.appendChild(b); }); }));
+  longPress($('pzbErase'),()=>{ closePop(); setTool(PZB.tool==='erase'?null:'erase'); },()=>openPop($('pzbErase'),p=>{ const b=document.createElement('button'); b.type='button'; b.className='pzb-del'; b.textContent='🗑 Borrar todo';
+    b.onclick=()=>{ if(b.dataset.sure!=='1'){ b.dataset.sure='1'; b.textContent='¿Seguro? Pulsa otra vez'; return; } const B=PZB.boards[PZB.i]; B.ink=[]; const v=PZB.ed.valor(); v.objetos={byId:{},order:[]}; B.t=v; closePop(); mount(); };
+    p.appendChild(b); const s=document.createElement('div'); s.className='pzb-hint'; s.textContent='Borra los dibujos y todo lo colocado en esta pizarra'; p.appendChild(s); }));
+  $('pzbTools').onclick=()=>{ closePop(); PZB.tools=!PZB.tools; if(PZB.tools) setTool(null); host.classList.toggle('notools',!PZB.tools); $('pzbTools').classList.toggle('on',PZB.tools); };
+  $('pzbPrev').onclick=()=>{ closePop(); if(PZB.i>0){ pzbSync(); PZB.i--; mount(); } };
+  $('pzbNext').onclick=()=>{ closePop(); pzbSync(); if(PZB.i>=PZB.boards.length-1) PZB.boards.push({t:null,ink:[],pista:PZB.boards[PZB.i].pista||'entera'}); PZB.i++; mount(); };
+  [...div.querySelectorAll('.pzb-seg button')].forEach(b=>b.onclick=()=>{ closePop(); pzbSync(); const B=PZB.boards[PZB.i]; if(B.pista===b.dataset.p) return; B.pista=b.dataset.p; mount(); });
+  $('pzbX').onclick=pzbExit;
+  { const mid=$('pzbMid'), grip=$('pzbGrip'); let drag=null;
+    const place=()=>{ if(PZB.dock){ mid.style.top=PZB.dock.y+'px'; mid.style.left=PZB.dock.x+'px'; mid.style.right='auto'; mid.style.transform='translate(-50%,0)'; } };
+    grip.addEventListener('pointerdown',e=>{ e.preventDefault(); grip.setPointerCapture(e.pointerId); const r=mid.getBoundingClientRect(), d=div.getBoundingClientRect(); drag={dx:e.clientX-(r.left+r.width/2), dy:e.clientY-r.top, d}; });
+    grip.addEventListener('pointermove',e=>{ if(!drag) return; const d=drag.d, hgt=mid.offsetHeight, w=mid.offsetWidth; PZB.dock={x:Math.max(w/2+4,Math.min(d.width-w/2-4,e.clientX-d.left-drag.dx)), y:Math.max(50,Math.min(d.height-hgt-4,e.clientY-d.top-drag.dy))}; place(); });
+    const up=()=>{ drag=null; }; grip.addEventListener('pointerup',up); grip.addEventListener('pointercancel',up);
+    grip.addEventListener('dblclick',()=>{ PZB.dock=null; mid.style.cssText=''; });
+    place(); }
+  const rot=$('pzbRot'); let rotOk=false; $('pzbRotOk').onclick=()=>{ rotOk=true; rot.hidden=true; };
+  PZB.onResize=()=>{ if(!div.isConnected) return; sizeInk(); rot.hidden=rotOk||!(window.innerHeight>window.innerWidth*1.1); };
+  window.addEventListener('resize',PZB.onResize);
+  setTool(null); mount(); PZB.onResize();
 }
 // ================= PREPARACIÓN DE PARTIDOS (en este dispositivo) =================
 const PP_FILAS=12;
@@ -7013,8 +7131,8 @@ function entInfoLink(){
   const b=document.createElement('button'); b.type='button'; b.className='ent-info-link'; b.textContent='ℹ️ Dónde se guardan tus cosas'; b.onclick=entInfoOpen;
   w.appendChild(b); const v=document.createElement('div'); v.className='bk-meta'; v.style.cssText='margin:4px 0 0;font-size:11px;opacity:.7;'; v.textContent='Versión '+APP_NUM+' · '+APP_VERSION; w.appendChild(v); return w;
 }
-const APP_NUM='1.6';
-const APP_VERSION='30/12/2026 · 12:35';
+const APP_NUM='1.8';
+const APP_VERSION='30/12/2026 · 13:55';
 function screenEntreno(){
   bkStart();
   const div=document.createElement('div');
@@ -7036,7 +7154,10 @@ function screenEntreno(){
   grid.appendChild(a); grid.appendChild(n); grid.appendChild(miCard()); grid.appendChild(b); grid.appendChild(mvc); const ppc=document.createElement('button'); ppc.className='btn league-card'; ppc.style.borderColor='#f2c14e';
   ppc.innerHTML=`<span class="tag" style="background:#f2c14e;border-color:#f2c14e;color:#1b1240;">Partidos</span><h3>📋 Preparación de partidos</h3><p>Cada partido con fecha, plan de partido y pizarras. En minibasket, cuadro de jugadores por periodos.</p>`;
   ppc.onclick=()=>{ state.bank='pp'; render(); window.scrollTo(0,0); };
-  grid.appendChild(ppc); div.appendChild(grid); div.appendChild(entInfoLink()); return div;
+  grid.appendChild(ppc); const pzc=document.createElement('button'); pzc.className='btn league-card'; pzc.style.borderColor='#5aa9ff';
+  pzc.innerHTML=`<span class="tag" style="background:#5aa9ff;border-color:#5aa9ff;color:#0b1220;">Pizarra</span><h3>🖍 Pizarra</h3><p>Pizarra a pantalla completa en horizontal para explicar en la pista o en el vestuario: dibujar, borrar y pasar de una pista a otra.</p>`;
+  pzc.onclick=()=>{ state.bank='pzb'; render(); };
+  grid.appendChild(pzc); div.appendChild(grid); div.appendChild(entInfoLink()); return div;
 }
 render();
 </script>
