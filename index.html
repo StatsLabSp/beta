@@ -5627,17 +5627,20 @@ const MI_CSS=`
 .pzb-full{position:fixed;inset:0;z-index:9000;background:#efd9b8;display:flex;overflow:hidden;touch-action:none;}
 .pzb-host{position:absolute;inset:0;}
 .pzb-host.notools div.left-2,.pzb-host div.right-2.bottom-2{display:none!important;}
-.pzb-full.half .pzb-host div.left-2{top:66px!important;}
+
 .pzb-ink{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2;}
 .pzb-ink.on{pointer-events:auto;cursor:crosshair;}
 .pzb-ink.erase{cursor:cell;}
 .pzb-ui{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;background:rgba(27,18,64,.92);box-shadow:0 0 18px rgba(0,0,0,.35);}
-.pzb-full.full .pzb-ui{top:0;right:0;bottom:0;width:var(--rw,92px);flex-direction:column;justify-content:center;padding:8px 0;overflow-y:auto;}
-.pzb-full.half .pzb-ui{top:0;left:0;right:0;height:58px;flex-direction:row;justify-content:center;padding:0 8px;overflow-x:auto;}
-.pzb-full.half .pzb-x{position:absolute;right:8px;top:9px;}
-.pzb-full.full .pzb-x{margin-bottom:4px;}
+.pzb-full.rail .pzb-ui{top:0;right:0;bottom:0;width:var(--rw,92px);flex-direction:column;justify-content:center;padding:8px 0;overflow-y:auto;}
+.pzb-full.bottom .pzb-ui{left:0;right:0;bottom:0;height:var(--bh,62px);flex-direction:row;justify-content:center;padding:0 60px 0 12px;overflow-x:auto;gap:12px;}
+.pzb-full.bottom .pzb-x{position:absolute;right:12px;top:50%;transform:translateY(-50%);}
+.pzb-full.rail .pzb-x{margin-bottom:4px;}
 .pzb-seg{display:flex;border:1px solid rgba(255,255,255,.35);border-radius:99px;overflow:hidden;background:rgba(0,0,0,.2);flex:0 0 auto;}
-.pzb-full.full .pzb-seg{flex-direction:column;border-radius:12px;}
+.pzb-full.rail .pzb-seg{flex-direction:column;border-radius:12px;}
+.pzb-full.bottom .pzb-seg button{font-size:14px;padding:9px 16px;}
+.pzb-full.bottom .pzb-b{width:54px;height:54px;font-size:24px;}
+.pzb-full.bottom .pzb-b.sm{width:48px;height:48px;font-size:18px;}
 .pzb-seg button{border:0;background:transparent;color:#e9e3ff;font:inherit;font-size:12px;font-weight:700;padding:7px 12px;cursor:pointer;}
 .pzb-seg button.on{background:#f39200;color:#1b0f3a;}
 .pzb-count{color:#fff;font-weight:700;font-size:12px;opacity:.85;flex:0 0 auto;}
@@ -5647,8 +5650,10 @@ const MI_CSS=`
 .pzb-b.sm{width:40px;height:40px;font-size:16px;}
 .pzb-b i{position:absolute;right:1px;bottom:1px;width:13px;height:13px;border-radius:50%;border:2px solid #fff;}
 .pzb-nav{display:flex;gap:6px;flex:0 0 auto;}
-.pzb-full.half .pzb-nav{margin-left:4px;}
-@media (max-height:380px){ .pzb-full.full .pzb-b{width:40px;height:40px;font-size:18px;} .pzb-full.full .pzb-ui{gap:5px;} }
+.pzb-full.bottom .pzb-nav{margin-left:8px;}
+@media (max-height:380px){ .pzb-full.rail .pzb-b{width:40px;height:40px;font-size:18px;} .pzb-full.rail .pzb-ui{gap:5px;} }
+@media (min-height:700px){ .pzb-full.bottom .pzb-b{width:60px;height:60px;font-size:26px;} .pzb-full.bottom .pzb-b.sm{width:52px;height:52px;font-size:20px;} .pzb-full.bottom .pzb-seg button{font-size:16px;padding:11px 20px;} .pzb-full.bottom .pzb-count{font-size:15px;} .pzb-full.bottom .pzb-x{width:48px;height:48px;font-size:22px;} .pzb-full.bottom .pzb-ui{gap:16px;} }
+@media (max-height:520px){ .pzb-full.bottom .pzb-b{width:44px;height:44px;font-size:19px;} .pzb-full.bottom .pzb-b.sm{width:40px;height:40px;} .pzb-full.bottom .pzb-seg button{font-size:12px;padding:7px 11px;} }
 .pzb-pop{position:absolute;z-index:6;background:#2a1d5c;border:1px solid #f39200;border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:10px;max-width:250px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
 .pzb-col{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.6);cursor:pointer;}
 .pzb-col.on{border-color:#fff;box-shadow:0 0 0 3px #f39200;}
@@ -6124,6 +6129,7 @@ function pzbBuild(div){
     <div class="pzb-ui" id="pzbUI">
       <button type="button" class="pzb-x" id="pzbX" aria-label="Salir de la pizarra">✕</button>
       <div class="pzb-seg" role="group" aria-label="Tipo de campo"><button type="button" data-p="entera">Entero</button><button type="button" data-p="media">Medio</button></div>
+      <div class="pzb-seg" role="group" aria-label="Basket o minibasket"><button type="button" data-m="0">Basket</button><button type="button" data-m="1">Mini</button></div>
       <span class="pzb-count" id="pzbCount"></span>
       <button type="button" class="pzb-b" id="pzbPen" aria-label="Escribir (mantén pulsado para elegir color)"><span>✏️</span><i id="pzbDot"></i></button>
       <button type="button" class="pzb-b" id="pzbErase" aria-label="Goma (mantén pulsado para borrar todo)"><span>🧽</span></button>
@@ -6133,17 +6139,23 @@ function pzbBuild(div){
     <div class="pzb-pop" id="pzbPop" hidden></div>
     <div class="pzb-rot" id="pzbRot" hidden><div>📱↻<br><b>Gira el móvil</b><br>La pizarra está pensada para usarla en horizontal.</div><button type="button" class="pl-btn" id="pzbRotOk">Usar en vertical igualmente</button></div>`;
   const $=id=>div.querySelector('#'+id), host=$('pzbHost'), ink=$('pzbInk'), pop=$('pzbPop');
-  const RAIL=92, TOP=58, ASPECT=28.6/15.6;
-  const layout=()=>{ const B=PZB.boards[PZB.i]; const r=div.getBoundingClientRect(); const W=r.width||innerWidth, H=r.height||innerHeight;
-    if(B.pista==='media'){ div.classList.add('half'); div.classList.remove('full'); return {top:TOP,right:0,bottom:0,left:0}; }
-    div.classList.add('full'); div.classList.remove('half'); const free=W-H*ASPECT; const right=Math.max(RAIL,Math.round(free)); div.style.setProperty('--rw',right+'px'); return {top:0,right,bottom:0,left:0}; };
+  const RAIL=92, BAR=62; const aspC={};
+  const aspect=(pista,giro)=>{ const k=pista+giro; if(aspC[k]) return aspC[k]; let a=/media/.test(pista)?15.6/14.6:28.6/15.6; try{ const cv=document.createElement('canvas'); const v=PZB.ed?PZB.ed.valor():null; if(v){ v.pista=pista; v.giro=giro; v.objetos={byId:{},order:[]}; window.PizarraFEB.pintar(cv,v,400); if(cv.width&&cv.height) a=cv.width/cv.height; } }catch(e){} return aspC[k]=a; };
+  const layout=(pista,giro)=>{ const r=div.getBoundingClientRect(); const W=r.width||innerWidth, H=r.height||innerHeight; const A=aspect(pista,giro);
+    div.classList.remove('rail','bottom','half','full'); div.classList.add(/media/.test(pista)?'half':'full');
+    const bh=H>=700?84:BAR;
+    if(W/A<=H-bh || /media/.test(pista)){ // los fondos llegan al borde; botonera compacta abajo
+      div.classList.add('bottom'); div.style.setProperty('--bh',bh+'px'); return {top:0,right:0,bottom:bh,left:0}; }
+    div.classList.add('rail'); const right=Math.max(RAIL,Math.round(W-H*A)); div.style.setProperty('--rw',right+'px'); return {top:0,right,bottom:0,left:0}; };
   const mount=()=>{ if(PZB.ed){ try{ PZB.ed.cerrar(); }catch(e){} PZB.ed=null; } host.innerHTML='';
-    const B=PZB.boards[PZB.i]; const pad=layout(); const giro=B.pista==='media'?0:90, pista=B.pista==='media'?'media':'entera';
+    const B=PZB.boards[PZB.i]; const giro=B.pista==='media'?0:90, pista=(B.mini?'mini-':'')+(B.pista==='media'?'media':'entera');
+    if(!PZB.ed){ try{ PZB.ed=window.PizarraFEB.montar(document.createElement('div'),{tablero:null}); }catch(e){} } const pad=layout(pista,giro); if(PZB.ed){ try{ PZB.ed.cerrar(); }catch(e){} PZB.ed=null; }
     let t=B.t?anClone(B.t):null;
     PZB.ed=window.PizarraFEB.montar(host,{tablero:t,lleno:pad,onChange:()=>{ pzbSync(); pzbSave(); }});
     if(!B.t||B.t.pista!==pista||B.t.giro!==giro){ const v=PZB.ed.valor(); v.pista=pista; v.giro=giro; try{ PZB.ed.cerrar(); }catch(e){} host.innerHTML=''; PZB.ed=window.PizarraFEB.montar(host,{tablero:v,lleno:pad,onChange:()=>{ pzbSync(); pzbSave(); }}); B.t=v; }
     host.classList.toggle('notools',!PZB.tools);
-    [...div.querySelectorAll('.pzb-seg button')].forEach(b=>{ const on=b.dataset.p===(B.pista||'entera'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    [...div.querySelectorAll('.pzb-seg button[data-p]')].forEach(b=>{ const on=b.dataset.p===(B.pista||'entera'); b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
+    [...div.querySelectorAll('.pzb-seg button[data-m]')].forEach(b=>{ const on=(b.dataset.m==='1')===!!B.mini; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); });
     $('pzbCount').textContent=(PZB.i+1)+' / '+PZB.boards.length;
     sizeInk(); drawInk(); pzbSave(); };
   let dpr=1;
@@ -6168,7 +6180,7 @@ function pzbBuild(div){
     btn.addEventListener('click',e=>{ if(fired){ e.preventDefault(); return; } onTap(); }); };
   const closePop=()=>{ pop.hidden=true; pop.innerHTML=''; };
   const openPop=(btn,build)=>{ pop.innerHTML=''; build(pop); pop.hidden=false; const r=btn.getBoundingClientRect(), d=div.getBoundingClientRect(), w=pop.offsetWidth, h=pop.offsetHeight;
-    if(div.classList.contains('half')){ pop.style.left=Math.max(6,Math.min(d.width-w-6,r.left-d.left+r.width/2-w/2))+'px'; pop.style.top=(r.bottom-d.top+8)+'px'; }
+    if(div.classList.contains('bottom')){ pop.style.left=Math.max(6,Math.min(d.width-w-6,r.left-d.left+r.width/2-w/2))+'px'; pop.style.top=Math.max(6,r.top-d.top-h-10)+'px'; }
     else { let x=r.left-d.left-w-10; if(x<6) x=6; pop.style.left=x+'px'; pop.style.top=Math.max(6,Math.min(d.height-h-6,r.top-d.top+r.height/2-h/2))+'px'; } };
   longPress($('pzbPen'),()=>{ closePop(); setTool(PZB.tool==='pen'?null:'pen'); },()=>openPop($('pzbPen'),p=>{ PZB_COLORS.forEach(([c,n])=>{ const b=document.createElement('button'); b.type='button'; b.className='pzb-col'+(c===PZB.color?' on':''); b.style.background=c; b.setAttribute('aria-label',n); b.title=n; b.onclick=()=>{ PZB.color=c; closePop(); setTool('pen'); }; p.appendChild(b); }); }));
   longPress($('pzbErase'),()=>{ closePop(); setTool(PZB.tool==='erase'?null:'erase'); },()=>openPop($('pzbErase'),p=>{ const b=document.createElement('button'); b.type='button'; b.className='pzb-del'; b.textContent='🗑 Borrar todo';
@@ -6176,8 +6188,9 @@ function pzbBuild(div){
     p.appendChild(b); const s=document.createElement('div'); s.className='pzb-hint'; s.textContent='Borra los dibujos y todo lo colocado en esta pizarra'; p.appendChild(s); }));
   $('pzbTools').onclick=()=>{ closePop(); PZB.tools=!PZB.tools; if(PZB.tools) setTool(null); host.classList.toggle('notools',!PZB.tools); $('pzbTools').classList.toggle('on',PZB.tools); };
   $('pzbPrev').onclick=()=>{ closePop(); if(PZB.i>0){ pzbSync(); PZB.i--; mount(); } };
-  $('pzbNext').onclick=()=>{ closePop(); pzbSync(); if(PZB.i>=PZB.boards.length-1) PZB.boards.push({t:null,ink:[],pista:PZB.boards[PZB.i].pista||'entera'}); PZB.i++; mount(); };
-  [...div.querySelectorAll('.pzb-seg button')].forEach(b=>b.onclick=()=>{ closePop(); pzbSync(); const B=PZB.boards[PZB.i]; if((B.pista||'entera')===b.dataset.p) return; B.pista=b.dataset.p; mount(); });
+  $('pzbNext').onclick=()=>{ closePop(); pzbSync(); if(PZB.i>=PZB.boards.length-1) PZB.boards.push({t:null,ink:[],pista:PZB.boards[PZB.i].pista||'entera',mini:!!PZB.boards[PZB.i].mini}); PZB.i++; mount(); };
+  [...div.querySelectorAll('.pzb-seg button[data-p]')].forEach(b=>b.onclick=()=>{ closePop(); pzbSync(); const B=PZB.boards[PZB.i]; if((B.pista||'entera')===b.dataset.p) return; B.pista=b.dataset.p; mount(); });
+  [...div.querySelectorAll('.pzb-seg button[data-m]')].forEach(b=>b.onclick=()=>{ closePop(); pzbSync(); const B=PZB.boards[PZB.i]; const v=b.dataset.m==='1'; if(!!B.mini===v) return; B.mini=v; mount(); });
   $('pzbX').onclick=pzbExit;
   const rot=$('pzbRot'); let rotOk=false; $('pzbRotOk').onclick=()=>{ rotOk=true; rot.hidden=true; };
   let rt=0, lastWH='';
@@ -7130,8 +7143,8 @@ function entInfoLink(){
   const b=document.createElement('button'); b.type='button'; b.className='ent-info-link'; b.textContent='ℹ️ Dónde se guardan tus cosas'; b.onclick=entInfoOpen;
   w.appendChild(b); const v=document.createElement('div'); v.className='bk-meta'; v.style.cssText='margin:4px 0 0;font-size:11px;opacity:.7;'; v.textContent='Versión '+APP_NUM+' · '+APP_VERSION; w.appendChild(v); return w;
 }
-const APP_NUM='1.9';
-const APP_VERSION='30/12/2026 · 14:10';
+const APP_NUM='2.1';
+const APP_VERSION='30/12/2026 · 21:30';
 function screenEntreno(){
   bkStart();
   const div=document.createElement('div');
