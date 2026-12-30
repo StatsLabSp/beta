@@ -6088,14 +6088,34 @@ function ppStyle(){ if(document.getElementById('ppCss')) return; const s=documen
 .pp-grid{border-collapse:collapse;width:100%;font-size:14px;table-layout:auto;}
 .pp-grid th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#f2c14e;padding:6px 4px;border-bottom:1px solid var(--line);}
 .pp-grid td{border-bottom:1px solid var(--line);padding:3px 2px;text-align:center;}
-.pp-grid td.nm{text-align:left;min-width:92px;width:34%;}
+.pp-grid td.nm{text-align:left;min-width:74px;width:28%;}
+.pp-grid td.nm input{padding:6px 6px!important;}
+@media (max-width:380px){ .pp-grid td.nm{min-width:64px;} .pp-x{min-width:20px!important;} .pp-del{font-size:12px;padding:0;} }
+@media (max-width:480px){ .pp-grid{font-size:12px;} .pp-grid th{font-size:9.5px;letter-spacing:0;} .pp-x{min-width:22px;height:32px;font-size:15px;} .pp-grid td{padding:3px 1px;} }
 .pp-grid td.nm input{width:100%;margin:0;padding:6px 8px;}
 .pp-x{width:100%;min-width:26px;max-width:40px;height:34px;padding:0;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font-weight:900;font-size:18px;cursor:pointer;}
 .pp-x.on{background:rgba(242,193,78,.18);border-color:#f2c14e;color:#f2c14e;}
 .pp-grid tfoot td{font-weight:700;color:var(--ink-dim);font-size:12px;}
-.pp-grid .tot{font-weight:700;color:#f2c14e;width:26px;}
+.pp-grid .tot{font-weight:700;color:#f2c14e;width:22px;}
 .pp-grid th{padding:6px 2px;}
 .pp-del{border:0;background:transparent;color:var(--ink-dim);cursor:pointer;font-size:14px;}
+.pp-x.vL{background:rgba(239,111,138,.18);border-color:#ef6f8a;color:#ef6f8a;font-size:15px;}
+.pp-x.vL.pend{border-style:dashed;font-size:12px;}
+.pp-x.must{border:2px dashed #f39200;color:#f39200;background:rgba(243,146,0,.12);font-size:16px;}
+.pp-oblig{border-color:#f39200!important;}
+.pp-x.vS{background:rgba(90,169,255,.18);border-color:#5aa9ff;color:#5aa9ff;}
+.pp-x.vD,.pp-x.vF{background:rgba(200,60,60,.2);border-color:#e05555;color:#ff8a8a;font-size:12px;}
+.pp-grid th.cur,.pp-grid td.cur{background:rgba(243,146,0,.10);}
+.pp-grid tr.out td.nm input{opacity:.6;}
+.pp-outb{display:block;font-size:10px;color:#ef6f8a;font-weight:700;margin-top:2px;}
+.pp-grid tfoot small{font-weight:400;color:#5aa9ff;}
+.pp-menu{position:fixed;z-index:10000;background:#2a1d5c;border:1px solid #f2c14e;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:230px;box-shadow:0 10px 30px rgba(0,0,0,.5);}
+.pp-menu-h{font-size:11px;font-weight:700;letter-spacing:.05em;color:#f2c14e;padding:4px 8px;text-transform:uppercase;}
+.pp-menu button{text-align:left;background:transparent;border:0;color:#f4f0ff;font:inherit;padding:9px 10px;border-radius:7px;cursor:pointer;}
+.pp-menu button:hover,.pp-menu button.on{background:rgba(242,193,78,.18);}
+.pp-menu button.no{opacity:.45;}
+.pp-block{border-color:#e05555!important;background:rgba(224,85,85,.12)!important;}
+.pp-norma ul,.ent-av ul{margin:4px 0 4px;padding-left:20px;}
 `; document.head.appendChild(s); }
 function screenPP(){
   miStyle(); ppStyle(); locStart();
@@ -6126,18 +6146,18 @@ function ppFill(){
   });
 }
 const ppFileName=g=>('Partido'+(g.rival?' vs '+g.rival:'')+(g.fecha?' - '+g.fecha:'')).replace(/[^\p{L}\p{N} _.-]/gu,'').trim()+'.pdf';
-const ppEmptyRows=n=>Array.from({length:n},()=>({n:'',p:[false,false,false,false,false,false]}));
+const ppEmptyRows=n=>Array.from({length:n},()=>({n:'',p:['','','','','','']}));
 function ppOpen(g,isCopy){
   const eq=(LOC.eq||[]).find(e=>e.id===(g?g.equipo:LOC.eqCur));
   const m=g?anClone(g):{equipo:LOC.eqCur||'',fecha:'',hora:'',rival:'',lugar:'',mini:!!(eq&&eq.mini),jug:null,riv:null,plan:'',fases:[],descs:[]};
   if(!Array.isArray(m.riv)||!m.riv.length) m.riv=Array.from({length:PP_FILAS},()=>({n:'',o:''}));
   if(!g){ // nombres del último partido de minibasket de este equipo
     const prev=LOC.pp.filter(x=>x.mini&&(x.equipo||'')===(m.equipo||'')).sort((a,b)=>String(b.fecha||'').localeCompare(String(a.fecha||'')))[0];
-    m.jug=ppEmptyRows(PP_FILAS); if(prev&&prev.jug) prev.jug.forEach((j,i)=>{ if(!m.jug[i]) m.jug[i]={n:'',p:[false,false,false,false,false,false]}; m.jug[i].n=j.n||''; });
+    m.jug=ppEmptyRows(PP_FILAS); if(prev&&prev.jug) prev.jug.forEach((j,i)=>{ if(!m.jug[i]) m.jug[i]={n:'',p:['','','','','','']}; m.jug[i].n=j.n||''; });
   }
   if(!Array.isArray(m.jug)||!m.jug.length) m.jug=ppEmptyRows(PP_FILAS);
   m.fases=Array.isArray(m.fases)?m.fases:[]; m.descs=Array.isArray(m.descs)?m.descs:[]; m.fi=0; m.lbl='Pizarra';
-  if(isCopy) m.jug.forEach(j=>{ j.p=[false,false,false,false,false,false]; });
+  if(isCopy) m.jug.forEach(j=>{ j.p=['','','','','','']; j.out=false; delete j.cert; delete j.apto; }); if(isCopy){ m.live=false; m.cur=0; }
   state.pp=m; state.bank='ppEd'; render(); window.scrollTo(0,0);
 }
 function screenPPEd(){
@@ -6175,7 +6195,7 @@ function screenPPEd(){
   else { host.style.display='none'; tabs.appendChild(miButton('➕ Añadir pizarra','pl-btn',()=>{ m.fases=[null]; m.descs=['']; m.fi=0; tabs.innerHTML=''; host.style.display=''; neMount(m,host,tabs); })); }
   const collect=()=>{ if(m.fases.length && TB.ed) neSync(m); if(m.fases.length) m.descs[m.fi]=ta.value;
     return {id:m.id,creado:m.creado,equipo:m.equipo||'',fecha:m.fecha||'',hora:m.hora||'',rival:String(m.rival||'').trim(),lugar:String(m.lugar||'').trim(),mini:!!m.mini,
-      jug:m.mini?m.jug.map(j=>({n:String(j.n||'').trim(),p:j.p.map(Boolean)})):(m.jug||[]),riv:(m.riv||[]).map(r=>({n:String(r.n||'').trim(),o:String(r.o||'')})),plan:m.plan||'',
+      jug:m.mini?m.jug.map(j=>({n:String(j.n||'').trim(),p:j.p.map(ppV),...(j.out?{out:true}:{}),...(j.cert&&Object.keys(j.cert).length?{cert:j.cert}:{}),...(j.apto?{apto:true}:{})})):(m.jug||[]),live:!!m.live,cur:Number(m.cur)||0,riv:(m.riv||[]).map(r=>({n:String(r.n||'').trim(),o:String(r.o||'')})),plan:m.plan||'',
       fases:m.fases.map(t=>tbHas(t)?t:null).filter((t,i)=>t||String(m.descs[i]||'').trim()), descs:m.fases.map((t,i)=>[t,String(m.descs[i]||'')]).filter(([t,d])=>tbHas(t)||d.trim()).map(x=>x[1])}; };
   $('ppSave').onclick=async()=>{ const msg=$('ppMsg'); const d=collect();
     try{ const rec=await locSavePP(d);
@@ -6201,36 +6221,206 @@ function ppRiv(m,box){
   draw();
   const bar=document.createElement('div'); bar.className='mi-bar'; bar.appendChild(miButton('➕ Añadir fila','pl-btn',()=>{ m.riv.push({n:'',o:''}); draw(); })); box.appendChild(bar);
 }
+// ---- Minibasket: cuadro de periodos con la normativa (5 primeros periodos) ----
+const PPV={X:'✕',L:'🚑',S:'↔',D:'D',F:'5F'};
+const PPV_TXT={X:'Juega el periodo completo',L:'Se lesiona / enferma (le cuenta como completo)',S:'Entra sustituyendo (no le cuenta como completo)',D:'Descalificado',F:'5 faltas personales'};
+const ppV=v=>v===true?'X':(v===false||v==null?'':String(v));
+function ppNorm(m){ (m.jug||[]).forEach(j=>{ j.p=(j.p||[]).map(ppV); while(j.p.length<6) j.p.push(''); }); }
+const ppSlack=m=>{ const pl=(m.jug||[]).filter(j=>String(j.n||'').trim()); if(pl.length<5) return 0; let cap=0; pl.forEach(j=>{ const p=(j.p||[]).slice(0,5).map(v=>v===true?'X':(v===false||v==null?'':String(v))); if(j.out) cap+=p.filter(v=>['X','L','D','F'].includes(v)).length; else cap+=Math.max(0,3-p.filter(v=>v==='S').length); }); return Math.max(0,25-cap); };
+const ppCert=(j,k)=>!!(j&&j.cert&&j.cert[k]);
+const ppActive=j=>String(j.n||'').trim()||j.p.some(v=>ppV(v));
+function ppRow(j){ let full=0,bench=0,started=0,sub=0,exc=false,pend=[]; for(let c=0;c<5;c++){ const v=ppV(j.p[c]); if(v==='X'||(v==='L'&&ppCert(j,c))) full++; if(v==='') bench++; if(v==='S') sub++; if((v==='L'&&ppCert(j,c))||v==='D'||v==='F') exc=true; if(v==='L'&&!ppCert(j,c)) pend.push(c); }
+  for(let c=5;c<6;c++){ if(ppV(j.p[c])==='L'&&!ppCert(j,c)) pend.push(c); }
+  return {full,bench,sub,exc,pend,p6:ppV(j.p[5])}; }
+function ppCheck(m){
+  const rows=m.jug.map((j,i)=>({i,j,act:ppActive(j),r:ppRow(j),msgs:[]}));
+  const issues=[], warns=[]; const name=x=>String(x.j.n||'').trim()||('Jugador '+(x.i+1));
+  rows.filter(x=>x.act).forEach(x=>{ const r=x.r;
+    if(!r.exc && r.full<2) x.msgs.push('juega '+r.full+' periodo'+(r.full===1?'':'s')+' completo'+(r.full===1?'':'s')+' en los 5 primeros (mínimo 2)');
+    r.pend.forEach(c=>x.msgs.push('lesión en el '+(c+1)+'º periodo sin certificar por el médico de la organización'+(c<5?' (sin certificado no cuenta como periodo completo)':'')));
+    if(r.bench<2) x.msgs.push('descansa '+r.bench+' periodo'+(r.bench===1?'':'s')+' completo'+(r.bench===1?'':'s')+' en el banquillo en los 5 primeros (mínimo 2, sin excepciones)');
+  });
+  { const sl=ppSlack(m), low=rows.filter(x=>x.act&&x.r.bench===1), zero=rows.filter(x=>x.act&&x.r.bench===0);
+    if(sl>0&&!zero.length&&low.length<=sl) low.forEach(x=>{ x.msgs=x.msgs.filter(t=>!/banquillo/.test(t)); x.soft='juega 4 de los 5 primeros porque con los jugadores disponibles no hay plazas para que todos descansen 2'; warns.push(name(x)+' '+x.soft+'.'); }); }
+  rows.filter(x=>x.act).forEach(x=>x.msgs.forEach(t=>issues.push(name(x)+': '+t)));
+  const per=[];
+  for(let c=0;c<6;c++){ let st=0,inc=0,sub=0; rows.forEach(x=>{ const v=ppV(x.j.p[c]); if(v==='X'||v==='L'||v==='D'||v==='F') st++; if(v==='L'||v==='D'||v==='F') inc++; if(v==='S') sub++; });
+    per.push({st,inc,sub});
+    const P=(c+1)+'º periodo';
+    if(c<5){ if(st&&st!==5) issues.push(P+': empiezan '+st+' jugadores (deben ser 5).');
+      if(sub>inc) issues.push(P+': hay '+(sub-inc)+' sustitución'+(sub-inc===1?'':'es')+' sin lesión, descalificación ni 5 faltas (no permitido en los 5 primeros periodos).');
+      if(inc>sub) warns.push(P+': '+(inc-sub)+' jugador'+(inc-sub===1?'':'es')+' sale'+(inc-sub===1?'':'n')+' sin sustituto (a un lesionado no es obligatorio sustituirle si recibe asistencia y el juego no se detiene más de 2 minutos).'); }
+    else if(st&&st<5) issues.push('6º periodo: empiezan '+st+' jugadores (deben ser 5).'); }
+  const N=rows.filter(x=>String(x.j.n||'').trim()).length;
+  if(N&&N<9) warns.push('Con '+N+' jugadores hacen falta 25 plazas en los 5 primeros periodos y, descansando 2 cada uno, solo hay '+(3*N)+': '+(25-3*N)+' jugador'+(25-3*N===1?'':'es')+' tendrá'+(25-3*N===1?'':'n')+' que jugar 4 periodos (lo más justo posible).');
+  if(N>12) warns.push('Con '+N+' jugadores no todos pueden jugar 2 periodos completos en los 5 primeros (solo hay 25 plazas).');
+  return {rows,per,issues,warns};
+}
+function ppAuto(m,from){ // reparte los periodos desde «from» (0..5) respetando la normativa
+  ppNorm(m);
+  const pl=m.jug.map((j,i)=>({i,j})).filter(x=>String(x.j.n||'').trim());
+  const avail=x=>!x.j.out;
+  const fixedRow=(x,upto)=>{ let full=0,bench=0,exc=false,tot=0; for(let c=0;c<upto&&c<5;c++){ const v=ppV(x.j.p[c]); if(v==='X'||(v==='L'&&ppCert(x.j,c))){ full++; } if(v==='') bench++; if((v==='L'&&ppCert(x.j,c))||v==='D'||v==='F') exc=true; } return {full,bench,exc}; };
+  if(pl.filter(avail).length<5) return 'Hacen falta al menos 5 jugadores disponibles con nombre.';
+  let best=null,bestScore=1e9; const base=ppSlack(m); m._autoNote='';
+  for(let sl=base;sl<=base+3&&!best;sl++){ if(sl>base&&from===0&&base===0) break;
+  for(let att=0;att<500;att++){
+    const g={}; pl.forEach(x=>{ g[x.i]=x.j.p.slice(); });
+    const tgt={}; pl.forEach(x=>{ tgt[x.i]=2; }); pl.filter(avail).map(x=>({x,r:Math.random()})).sort((a,b)=>a.r-b.r).slice(0,sl).forEach(z=>{ tgt[z.x.i]=1; });
+    let ok=true;
+    for(let c=from;c<5&&ok;c++){
+      const R=5-c;
+      const info=pl.map(x=>{ let full=0,bench=0,exc=false; for(let k=0;k<c;k++){ const v=ppV(g[x.i][k]); if(v==='X'||(v==='L'&&ppCert(x.j,k))) full++; if(v==='') bench++; if((v==='L'&&ppCert(x.j,k))||v==='D'||v==='F') exc=true; }
+        return {x,full,bench,needP:exc?0:Math.max(0,2-full),needB:Math.max(0,tgt[x.i]-bench)}; });
+      const cand=info.filter(o=>avail(o.x));
+      cand.forEach(o=>{ if(o.needP>=R&&o.needB>=R) ok=false; });
+      if(!ok) break;
+      const must=cand.filter(o=>o.needP>=R), sit=new Set(cand.filter(o=>o.needB>=R).map(o=>o.x.i));
+      if(must.length>5){ ok=false; break; }
+      const rest=cand.filter(o=>!must.includes(o)&&!sit.has(o.x.i)).map(o=>({o,k:-o.needP*10+o.full+Math.random()*1.5}));
+      rest.sort((a,b)=>a.k-b.k);
+      const pick=must.concat(rest.slice(0,5-must.length).map(z=>z.o));
+      if(pick.length<5){ ok=false; break; }
+      pl.forEach(x=>{ g[x.i][c]=''; }); pick.forEach(o=>{ g[o.x.i][c]='X'; });
+    }
+    if(!ok) continue;
+    let bad=0, tots=[];
+    pl.forEach(x=>{ let full=0,bench=0,exc=false; for(let k=0;k<5;k++){ const v=ppV(g[x.i][k]); if(v==='X'||(v==='L'&&ppCert(x.j,k))) full++; if(v==='') bench++; if((v==='L'&&ppCert(x.j,k))||v==='D'||v==='F') exc=true; }
+      if(avail(x)||full>0){ if(!exc&&full<2&&avail(x)) bad++; if(bench<tgt[x.i]) bad++; } tots.push(full); });
+    if(bad) continue;
+    const mean=tots.reduce((a,b)=>a+b,0)/tots.length; const score=tots.reduce((a,b)=>a+(b-mean)*(b-mean),0);
+    if(score<bestScore){ bestScore=score; best=g; if(score<0.5) break; }
+  }
+  if(best&&sl>base) m._autoNote='No hay jugadores suficientes para que todos descansen 2 periodos: '+sl+' jugador'+(sl===1?'':'es')+' juega'+(sl===1?'':'n')+' 4 de los 5 primeros. Revísalo con la mesa.';
+  }
+  if(!best && from<5) return 'No he encontrado un reparto que cumpla la normativa con los jugadores disponibles. Revisa los periodos ya jugados o añade jugadores.';
+  if(!best){ best={}; pl.forEach(x=>{ best[x.i]=x.j.p.slice(); }); }
+  if(from<=5){ // 6º periodo: los 5 disponibles que menos han jugado
+    const tot=x=>{ let f=0; for(let k=0;k<5;k++){ const v=ppV(best[x.i][k]); if(v==='X'||(v==='L'&&ppCert(x.j,k))) f++; } return f; };
+    pl.forEach(x=>{ best[x.i][5]=''; });
+    pl.filter(avail).map(x=>({x,k:tot(x)+Math.random()*.5})).sort((a,b)=>a.k-b.k).slice(0,5).forEach(z=>{ best[z.x.i][5]='X'; });
+  }
+  pl.forEach(x=>{ x.j.p=best[x.i]; });
+  return null;
+}
+function ppForced(m){ // jugadores que tienen que salir sí o sí en ciertos periodos para llegar a 2 completos
+  const st=[0,1,2,3,4].map(k=>m.jug.filter(x=>['X','L','D','F'].includes(ppV(x.p[k]))).length);
+  const res=new Map(), imp=[];
+  m.jug.forEach((q,i)=>{ if(!String(q.n||'').trim()||q.out) return; const r=ppRow(q); if(r.exc) return; const need=2-r.full; if(need<=0) return;
+    const av=[0,1,2,3,4].filter(k=>ppV(q.p[k])===''&&st[k]<5&&(!m.live||k>=m.cur));
+    if(need>av.length) imp.push(i); if(need>=av.length&&av.length) res.set(i,av); });
+  return {res,imp,st};
+}
+function ppCan(m,j,c,v){ // ¿se puede poner este valor sin romper la normativa? devuelve null o el motivo
+  const cur=ppV(j.p[c]); if(v===cur||v==='') return null;
+  const nm=String(j.n||'').trim()||'Este jugador', P=(c+1)+'º periodo';
+  const starters=m.jug.filter(x=>x!==j&&['X','L','D','F'].includes(ppV(x.p[c]))).length;
+  const benchAfter=()=>{ let b=0; for(let k=0;k<5;k++){ const w=k===c?v:ppV(j.p[k]); if(w==='') b++; } return b; };
+  if(v==='X'||v==='S'){ if(j.out) return nm+' no está disponible (lesión, descalificación o 5 faltas). Si se ha recuperado, márcalo como «✅ Recuperado».'; }
+  if(v==='X'&&c<5){ const F=ppForced(m), ji=m.jug.indexOf(j); const mustHere=[...F.res.entries()].filter(([i,ks])=>i!==ji&&ks.includes(c)&&ppV(m.jug[i].p[c])==='').map(([i])=>String(m.jug[i].n).trim());
+    if(!(F.res.get(ji)||[]).includes(c) && starters+1+mustHere.length>5) return 'En el '+P+' tienen que salir obligatoriamente '+mustHere.join(' y ')+' (si no, no llega'+(mustHere.length>1?'n':'')+' a 2 periodos completos en los 5 primeros). Ponlo'+(mustHere.length>1?'s':'')+' primero.'; }
+  if(v==='X'){ if(starters>=5) return 'En el '+P+' ya hay 5 jugadores en pista.';
+    if(c<5&&benchAfter()<2){ const sl=ppSlack(m); const others=m.jug.filter(x=>x!==j&&ppActive(x)&&ppRow(x).bench<2).length;
+      if(!(sl>0&&benchAfter()===1&&others<sl)) return nm+' ya juega '+(5-benchAfter()-1)+' de los 5 primeros periodos: tiene que estar al menos 2 periodos completos en el banquillo'+(sl>0?' (con estos jugadores solo '+sl+' puede jugar 4 periodos y ya está cubierto)':'')+'.'; } }
+  if(v==='S'){ if(c<5){ const inc=m.jug.filter(x=>['L','D','F'].includes(ppV(x.p[c]))).length, sub=m.jug.filter(x=>x!==j&&ppV(x.p[c])==='S').length;
+      if(sub>=inc) return 'En los 5 primeros periodos solo se puede cambiar a un jugador lesionado, descalificado o con 5 faltas, y en el '+P+' no hay ninguno pendiente de sustituir.';
+      if(benchAfter()<2) return nm+' se quedaría con menos de 2 periodos completos en el banquillo (sin excepciones).'; } }
+  if(v==='L'||v==='D'||v==='F'){ if(cur!=='X'&&cur!=='S') return 'Solo puede lesionarse, ser descalificado o llegar a 5 faltas un jugador que está jugando ese periodo.'; }
+  return null;
+}
 function ppGrid(m,box){
   box.innerHTML=''; if(!m.mini) return;
+  ppNorm(m); if(m.live==null) m.live=false; if(m.cur==null) m.cur=0;
   const h=document.createElement('h4'); h.className='mi-h'; h.textContent='🧒 Jugadores y periodos'; box.appendChild(h);
-  const note=document.createElement('div'); note.className='bk-meta'; note.style.margin='0 0 4px'; note.textContent='Escribe los nombres y toca cada casilla para poner o quitar la ✕ del periodo en que juega.'; box.appendChild(note);
+  const top=document.createElement('div'); top.className='mi-bar'; top.style.alignItems='center'; box.appendChild(top);
+  const note=document.createElement('div'); note.className='bk-meta'; note.style.margin='2px 0 4px'; box.appendChild(note);
   const wrap=document.createElement('div'); wrap.className='pp-wrap'; box.appendChild(wrap);
+  const sug=document.createElement('div'); box.appendChild(sug);
+  const panel=document.createElement('div'); panel.className='pp-norma'; box.appendChild(panel);
+  const bar=document.createElement('div'); bar.className='mi-bar'; box.appendChild(bar);
+  const rules=document.createElement('details'); rules.className='ent-av info'; rules.style.marginTop='8px';
+  rules.innerHTML=`<summary><b>📘 Normativa que se comprueba</b></summary><ul>
+    <li>5 jugadores en pista al empezar cada periodo.</li>
+    <li>En los <b>5 primeros periodos</b>, cada jugador juega <b>al menos 2 periodos completos</b> y está <b>al menos 2 periodos completos en el banquillo</b> (esto último sin excepciones). Por tanto, como máximo juega 3 de esos 5.</li>
+    <li>En los 5 primeros periodos <b>no hay cambios</b>, salvo por lesión o enfermedad (🚑), descalificación (D) o 5 faltas (5F).</li>
+    <li>🚑 El jugador que no termina un periodo por lesión o enfermedad cuenta como que lo ha jugado completo. <b>Toda lesión o enfermedad debe certificarla el médico de la organización</b> (tanto si hay sustitución como si no puede seguir jugando); sin certificado sale como «🚑?» y no cuenta como periodo completo.</li>
+    <li>A un lesionado no es obligatorio sustituirle si recibe asistencia y el juego no se detiene más de 2 minutos.</li>
+    <li>El sustituido por lesión o enfermedad que se recupere puede volver a jugar en cualquier periodo, y si solo jugó uno de los 5 primeros puede jugar el 6º. En ambos casos <b>el médico debe certificar que está apto</b> («✅ Recuperado»).</li>
+    <li>D / 5F: su alineación es válida aunque no haya jugado 2 periodos completos.</li>
+    <li>↔ Al sustituto de un lesionado, descalificado o eliminado por 5 faltas ese periodo <b>no le cuenta como completo</b> (ni jugado ni de banquillo).</li>
+    <li>El 6º periodo es libre.</li>
+    <li><b>Con 8 jugadores</b> solo hay 24 plazas si todos descansan 2 (hacen falta 25): la app deja que <b>un</b> jugador juegue 4 de los 5 primeros y lo avisa. Con 9, 10, 11 o 12 se cumple todo.</li></ul>`;
+  box.appendChild(rules);
+  let menu=null; const closeMenu=()=>{ if(menu){ menu.remove(); menu=null; document.removeEventListener('pointerdown',outside,true); } };
+  const outside=e=>{ if(menu&&!menu.contains(e.target)) closeMenu(); };
+  const warnMsg=t=>{ sug.innerHTML=''; const d=document.createElement('div'); d.className='ent-av warn pp-block'; d.innerHTML='<b>⛔ No se puede:</b> '+bkEsc(t); sug.appendChild(d); clearTimeout(sug._t); sug._t=setTimeout(()=>{ if(d.isConnected) d.remove(); },6000); };
+  const setCell=(j,c,v)=>{ const why=ppCan(m,j,c,v); if(why){ warnMsg(why); return false; } j.p[c]=v; if(v==='L'||v==='D'||v==='F') j.out=true; draw(); return true; };
+  const openMenu=(btn,j,ri,c)=>{ closeMenu(); menu=document.createElement('div'); menu.className='pp-menu';
+    const nm=String(j.n||'').trim()||('Jugador '+(ri+1)); const cur=ppV(j.p[c]);
+    menu.innerHTML=`<div class="pp-menu-h">${bkEsc(nm)} · ${c+1}º periodo</div>`;
+    [['X','✕ Juega el periodo completo'],['','— En el banquillo'],['L','🚑 Lesión / enfermedad · certificada por el médico',true],['L','🚑 Lesión / enfermedad · pendiente de certificar',false],['S','↔ Entra sustituyendo'],['D','D Descalificado'],['F','5F Cinco faltas']].forEach(([v,t,cert])=>{ if(v==='L'&&cur==='L'&&ppCert(j,c)===cert) return; const b=document.createElement('button'); b.type='button'; b.textContent=(v==='L'&&cur==='L')?(cert?'✔ El médico ha certificado la lesión':'Quitar el certificado'):t; if(v===cur&&v!=='L') b.className='on'; const why=ppCan(m,j,c,v); if(why){ b.classList.add('no'); b.title=why; } b.onclick=()=>{ closeMenu(); if(v==='L'&&cur==='L'){ j.cert=Object.assign({},j.cert,{[c]:!!cert}); draw(); return; } if(v==='L') j.cert=Object.assign({},j.cert,{[c]:!!cert}); else if(j.cert&&j.cert[c]){ const o=Object.assign({},j.cert); delete o[c]; j.cert=o; } const ok=setCell(j,c,v); if(!ok) return; if(v==='L'||v==='D'||v==='F') showSug(c,j); else sug.innerHTML=''; }; menu.appendChild(b); });
+    if(j.out&&!j.p.some(w=>ppV(w)==='D'||ppV(w)==='F')){ const b=document.createElement('button'); b.type='button'; b.textContent='✅ Recuperado: el médico certifica que está apto'; b.onclick=()=>{ closeMenu(); j.out=false; j.apto=true; draw(); }; menu.appendChild(b); }
+    document.body.appendChild(menu); const r=btn.getBoundingClientRect(); const mw=menu.offsetWidth, mh=menu.offsetHeight;
+    menu.style.left=Math.max(8,Math.min(window.innerWidth-mw-8,r.left+r.width/2-mw/2))+'px'; menu.style.top=(r.bottom+6+mh>window.innerHeight?Math.max(8,r.top-mh-6):r.bottom+6)+'px';
+    setTimeout(()=>document.addEventListener('pointerdown',outside,true),0); };
+  const showSug=(c,j)=>{ sug.innerHTML=''; const out=String(j.n||'').trim()||'El jugador';
+    const cands=m.jug.map((x,i)=>({x,i})).filter(o=>o.x!==j&&String(o.x.n||'').trim()&&!o.x.out&&ppV(o.x.p[c])==='')
+      .map(o=>{ const r=ppRow(o.x); const okB=c>=5||r.bench-1>=2; return {o,r,okB}; })
+      .sort((a,b)=>(b.okB-a.okB)||((b.r.full>=2)-(a.r.full>=2))||(a.r.full-b.r.full));
+    const d=document.createElement('div'); d.className='ent-av warn';
+    d.innerHTML=`<b>${bkEsc(out)} sale en el ${c+1}º periodo.</b> ¿Quién entra? ${c<5?'(Al que entra este periodo no le cuenta como completo ni como banquillo.)':''}`;
+    const row=document.createElement('div'); row.className='mi-bar'; row.style.marginTop='6px';
+    cands.filter(z=>z.okB).slice(0,6).forEach(z=>{ const b=miButton('✅ '+(String(z.o.x.n).trim()),'pl-btn main',()=>{ if(setCell(z.o.x,c,'S')) sug.innerHTML=''; }); b.title=z.okB?'Sigue teniendo 2 periodos de banquillo':'Se quedaría con menos de 2 periodos de banquillo'; row.appendChild(b); });
+    if(!cands.some(z=>z.okB)){ const t=document.createElement('span'); t.className='bk-meta'; t.style.margin='0'; t.textContent='Nadie del banquillo puede entrar sin quedarse con menos de 2 periodos de banquillo.'; row.appendChild(t); }
+    row.appendChild(miButton('Sin sustituto','pl-btn',()=>{ sug.innerHTML=''; }));
+    d.appendChild(row);
+    if(c<4){ const fix=document.createElement('div'); fix.className='bk-meta'; fix.style.margin='6px 0 0'; fix.textContent='Después, pulsa «🪄 Reparto automático» para recolocar los periodos que faltan sin '+out+'.'; d.appendChild(fix); }
+    sug.appendChild(d); };
   const draw=()=>{
-    const cols=[0,1,2,3,4,5];
-    wrap.innerHTML=`<table class="pp-grid"><thead><tr><th style="text-align:left;">Jugador</th>${cols.map(c=>`<th>${c+1}º</th>`).join('')}<th>Total</th><th></th></tr></thead><tbody></tbody>
-      <tfoot><tr><td style="text-align:left;">Jugadores por periodo</td>${cols.map(c=>`<td data-c="${c}"></td>`).join('')}<td></td><td></td></tr></tfoot></table>`;
+    closeMenu();
+    top.innerHTML=''; const tg=document.createElement('div'); tg.className='pp-toggle';
+    tg.innerHTML='<button type="button" data-v="0">📝 Planificar</button><button type="button" data-v="1">🔴 En directo</button>';
+    [...tg.children].forEach(b=>{ const on=(b.dataset.v==='1')===!!m.live; b.classList.toggle('on',on); b.setAttribute('aria-pressed',String(on)); b.onclick=()=>{ m.live=b.dataset.v==='1'; draw(); }; }); top.appendChild(tg);
+    if(m.live){ const l=document.createElement('label'); l.className='bk-meta'; l.style.cssText='margin:0;display:flex;align-items:center;gap:6px;'; l.textContent='Periodo en juego';
+      const s=document.createElement('select'); s.className='bk-in'; s.style.cssText='width:auto;margin:0;'; for(let c=0;c<6;c++){ const o=document.createElement('option'); o.value=c; o.textContent=(c+1)+'º'; if(c===m.cur) o.selected=true; s.appendChild(o); } s.onchange=()=>{ m.cur=Number(s.value); draw(); }; l.appendChild(s); top.appendChild(l); }
+    note.textContent=m.live?'En directo: toca una casilla para marcar lesión 🚑, cambio ↔, descalificado D o 5 faltas 5F. Los periodos anteriores al que está en juego no se tocan con el reparto automático.':'Escribe los nombres y toca cada casilla para poner o quitar la ✕. Abajo verás si el reparto cumple la normativa.';
+    const chk=ppCheck(m); const FRC=ppForced(m);
+    wrap.innerHTML=`<table class="pp-grid"><thead><tr><th style="text-align:left;">Jugador</th>${[0,1,2,3,4,5].map(c=>`<th class="${m.live&&c===m.cur?'cur':''}">${c+1}º</th>`).join('')}<th title="Periodos completos jugados en los 5 primeros">Jug.</th><th title="Periodos completos en el banquillo en los 5 primeros">Banq.</th><th></th><th></th></tr></thead><tbody></tbody>
+      <tfoot><tr><td style="text-align:left;">Empiezan en pista</td>${chk.per.map((p,c)=>`<td style="color:${p.st===5?'#36C9B0':p.st?'var(--crimson)':''}">${p.st}${p.sub?'<small> +'+p.sub+'↔</small>':''}</td>`).join('')}<td></td><td></td><td></td><td></td></tr></tfoot></table>`;
     const tb=wrap.querySelector('tbody');
-    const foot=()=>cols.forEach(c=>{ const n=m.jug.filter(j=>j.p[c]).length; const td=wrap.querySelector(`tfoot td[data-c="${c}"]`); td.textContent=n; td.style.color=n===5?'#36C9B0':n>5?'var(--crimson)':''; });
-    m.jug.forEach((j,ri)=>{
-      const tr=document.createElement('tr');
-      const nm=document.createElement('td'); nm.className='nm'; const inp=document.createElement('input'); inp.className='bk-in'; inp.maxLength=40; inp.placeholder='Jugador '+(ri+1); inp.value=j.n||''; inp.oninput=()=>{ j.n=inp.value; }; nm.appendChild(inp); tr.appendChild(nm);
-      const tot=document.createElement('td'); tot.className='tot';
-      const upd=()=>{ tot.textContent=j.p.filter(Boolean).length||''; };
-      cols.forEach(c=>{ const td=document.createElement('td'); const b=document.createElement('button'); b.type='button'; b.className='pp-x'+(j.p[c]?' on':''); b.textContent=j.p[c]?'✕':''; b.setAttribute('aria-label',(j.n||'Jugador '+(ri+1))+', periodo '+(c+1));
-        b.onclick=()=>{ j.p[c]=!j.p[c]; b.classList.toggle('on',j.p[c]); b.textContent=j.p[c]?'✕':''; upd(); foot(); }; td.appendChild(b); tr.appendChild(td); });
-      upd(); tr.appendChild(tot);
-      const dl=document.createElement('td'); const x=document.createElement('button'); x.type='button'; x.className='pp-del'; x.title='Quitar fila'; x.setAttribute('aria-label','Quitar fila '+(ri+1)); x.textContent='✕';
-      x.onclick=()=>{ m.jug.splice(ri,1); if(!m.jug.length) m.jug=ppEmptyRows(1); draw(); }; dl.appendChild(x); tr.appendChild(dl);
+    m.jug.forEach((j,ri)=>{ const x=chk.rows[ri]; const tr=document.createElement('tr'); if(j.out) tr.className='out';
+      const nm=document.createElement('td'); nm.className='nm'; const inp=document.createElement('input'); inp.className='bk-in'; inp.maxLength=40; inp.placeholder='Jugador '+(ri+1); inp.value=j.n||''; inp.oninput=()=>{ j.n=inp.value; info(); }; nm.appendChild(inp); if(j.out){ const s=document.createElement('span'); s.className='pp-outb'; s.textContent='no disponible'; nm.appendChild(s); } else if(j.apto){ const s=document.createElement('span'); s.className='pp-outb'; s.style.color='#36C9B0'; s.textContent='apto (médico)'; nm.appendChild(s); } tr.appendChild(nm);
+      for(let c=0;c<6;c++){ const td=document.createElement('td'); if(m.live&&c===m.cur) td.className='cur'; const b=document.createElement('button'); b.type='button'; const v=ppV(j.p[c]);
+        const must=!v&&c<5&&(FRC.res.get(ri)||[]).includes(c);
+        b.className='pp-x'+(v?' on v'+v:'')+(v==='L'&&!ppCert(j,c)?' pend':'')+(must?' must':''); b.textContent=(PPV[v]||'')+(v==='L'?(ppCert(j,c)?'':'?'):'')+(must?'!':''); b.setAttribute('aria-label',(j.n||'Jugador '+(ri+1))+', periodo '+(c+1)+(v?': '+PPV_TXT[v]:': banquillo')); if(must) b.title='Tiene que jugar este periodo: si no, no llega a 2 periodos completos en los 5 primeros'; if(v) b.title=PPV_TXT[v]+(v==='L'?(ppCert(j,c)?' · certificada por el médico':' · pendiente de certificar por el médico'):'');
+        b.onclick=()=>{ if(m.live||(v&&v!=='X')) openMenu(b,j,ri,c); else setCell(j,c,v==='X'?'':'X'); }; td.appendChild(b); tr.appendChild(td); }
+      const r=x.r, act=x.act;
+      const a=document.createElement('td'); a.className='tot'; tr._a=a; a.textContent=act?r.full:''; if(act&&!r.exc&&r.full<2) a.style.color='var(--crimson)'; tr.appendChild(a);
+      const bq=document.createElement('td'); bq.className='tot'; tr._b=bq; bq.textContent=act?r.bench:''; if(act&&r.bench<2) bq.style.color='var(--crimson)'; tr.appendChild(bq);
+      const st=document.createElement('td'); tr._s=st; st.textContent=!act?'':x.msgs.length?'⚠️':'✅'; st.title=x.msgs.join(' · ')||'Cumple'; tr.appendChild(st);
+      const dl=document.createElement('td'); const xb=document.createElement('button'); xb.type='button'; xb.className='pp-del'; xb.title='Quitar fila'; xb.setAttribute('aria-label','Quitar fila '+(ri+1)); xb.textContent='✕';
+      xb.onclick=()=>{ m.jug.splice(ri,1); if(!m.jug.length) m.jug=ppEmptyRows(1); draw(); }; dl.appendChild(xb); tr.appendChild(dl);
       tb.appendChild(tr); });
-    foot();
+    info();
   };
-  draw();
-  const bar=document.createElement('div'); bar.className='mi-bar';
+  const info=()=>{
+    const chk=ppCheck(m);
+    [...wrap.querySelectorAll('tbody tr')].forEach((tr,ri)=>{ const x=chk.rows[ri]; if(!x||!tr._a) return; const r=x.r, act=x.act;
+      tr._a.textContent=act?r.full:''; tr._a.style.color=act&&!r.exc&&r.full<2?'var(--crimson)':'';
+      tr._b.textContent=act?r.bench:''; tr._b.style.color=act&&r.bench<2?'var(--crimson)':'';
+      tr._s.textContent=!act?'':x.msgs.length?'⚠️':'✅'; tr._s.title=x.msgs.join(' · ')||'Cumple'; });
+    const FR=ppForced(m); const ob=[...FR.res.entries()].filter(([i,ks])=>ks.some(k=>ppV(m.jug[i].p[k])==='')).map(([i,ks])=>'<li><b>'+bkEsc(String(m.jug[i].n).trim())+'</b> tiene que jugar '+ks.filter(k=>ppV(m.jug[i].p[k])==='').map(k=>'el '+(k+1)+'º').join(' y ')+'</li>');
+    const obHTML=ob.length?'<div class="ent-av pp-oblig"><b>❗ Salidas obligatorias</b> (para llegar a 2 periodos completos):<ul>'+ob.join('')+'</ul>'+(FR.imp.length?'<div style="color:var(--crimson)">'+FR.imp.map(i=>bkEsc(String(m.jug[i].n).trim())).join(', ')+' ya no puede'+(FR.imp.length>1?'n':'')+' llegar a 2 periodos completos.</div>':'')+'</div>':(FR.imp.length?'<div class="ent-av pp-oblig" style="color:var(--crimson)">'+FR.imp.map(i=>bkEsc(String(m.jug[i].n).trim())).join(', ')+' ya no puede'+(FR.imp.length>1?'n':'')+' llegar a 2 periodos completos.</div>':'');
+    const any=chk.rows.some(x=>x.act);
+    panel.innerHTML=obHTML+(!any?'':chk.issues.length?`<div class="ent-av warn"><b>⚠️ No cumple la normativa:</b><ul>${chk.issues.map(t=>'<li>'+bkEsc(t)+'</li>').join('')}</ul>${chk.warns.length?'<div class="bk-meta">'+chk.warns.map(bkEsc).join('<br>')+'</div>':''}</div>`
+      :`<div class="ent-av" style="border-color:#36C9B0;"><b style="color:#36C9B0;">✅ El reparto cumple la normativa de minibasket.</b>${chk.warns.length?'<div class="bk-meta">'+chk.warns.map(bkEsc).join('<br>')+'</div>':''}</div>`);
+  };
   bar.appendChild(miButton('➕ Añadir fila','pl-btn',()=>{ m.jug.push(...ppEmptyRows(1)); draw(); }));
-  bar.appendChild(confirmBtn('Borrar todas las ✕',()=>{ m.jug.forEach(j=>{ j.p=[false,false,false,false,false,false]; }); draw(); }));
-  box.appendChild(bar);
+  bar.appendChild(miButton('🪄 Reparto automático','pl-btn main',()=>{ const from=m.live?Math.min(5,m.cur+1):0; const err=ppAuto(m,from); draw(); if(err){ const d=document.createElement('div'); d.className='ent-av warn'; d.textContent=err; sug.innerHTML=''; sug.appendChild(d); } else { sug.innerHTML='<div class="bk-meta" style="color:#36C9B0;margin:4px 0;">✓ Reparto hecho'+(from?' desde el '+(from+1)+'º periodo':'')+'. Puedes retocarlo a mano.</div>'+(m._autoNote?'<div class="ent-av warn">'+bkEsc(m._autoNote)+'</div>':''); } }));
+  bar.appendChild(confirmBtn('Borrar todas las marcas',()=>{ m.jug.forEach(j=>{ j.p=['','','','','','']; j.out=false; delete j.cert; delete j.apto; }); sug.innerHTML=''; draw(); }));
+  draw();
 }
+
 async function ppPDF(g){
   if(!(await jspdfLoad())) throw {code:'pdf_no_disponible'};
   const {jsPDF}=window.jspdf; const doc=new jsPDF({unit:'mm',format:'a4'});
@@ -6241,15 +6431,19 @@ async function ppPDF(g){
   doc.setFont('helvetica','normal'); doc.setFontSize(9); doc.setTextColor(120); doc.text(clean('PALENCIA BALONCESTO · PREPARACIÓN DE PARTIDO'+(eqName(g.equipo)?' · '+eqName(g.equipo).toUpperCase():'')+(g.mini?' · MINIBASKET':'')),M,y+2); y+=8;
   doc.setFont('helvetica','bold'); doc.setFontSize(18); doc.setTextColor(20); doc.text(doc.splitTextToSize(clean(g.rival?'vs '+g.rival:'Partido'),CW)[0],M,y+5); y+=9;
   doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.setTextColor(70); doc.text(clean([g.fecha?plFmtDate(g.fecha):'',g.hora,g.lugar].filter(Boolean).join(' · ')||' '),M,y+4); y+=10;
-  if(g.mini){ const rows=(g.jug||[]).filter(j=>String(j.n||'').trim()||j.p.some(Boolean));
-    if(rows.length){ const c0=60, cw=(CW-c0-18)/6, rh=7;
-      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(166,120,20); doc.text('JUGADOR',M+2,y+5); for(let c=0;c<6;c++) doc.text((c+1)+'º',M+c0+cw*c+cw/2,y+5,{align:'center'}); doc.text('TOTAL',M+CW-9,y+5,{align:'center'}); y+=rh;
+  if(g.mini){ const gg={jug:(g.jug||[]).map(j=>({n:j.n,p:(j.p||[]).map(ppV),out:j.out,cert:j.cert}))}; const rows=gg.jug.filter(ppActive);
+    if(rows.length){ const c0=52, cw=(CW-c0-30)/6, rh=7; const chk=ppCheck(gg);
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(166,120,20); doc.text('JUGADOR',M+2,y+5); for(let c=0;c<6;c++) doc.text((c+1)+'º',M+c0+cw*c+cw/2,y+5,{align:'center'}); doc.text('JUG.',M+CW-23,y+5,{align:'center'}); doc.text('BANQ.',M+CW-9,y+5,{align:'center'}); y+=rh;
       doc.setDrawColor(210); doc.setLineWidth(.2);
       rows.forEach((j,i)=>{ need(rh); if(i%2===0){ doc.setFillColor(248,244,232); doc.rect(M,y,CW,rh,'F'); }
         doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.setTextColor(30); doc.text(doc.splitTextToSize(clean(j.n)||'—',c0-4)[0],M+2,y+5);
-        doc.setFont('helvetica','bold'); for(let c=0;c<6;c++){ doc.rect(M+c0+cw*c+1,y+.8,cw-2,rh-1.6); if(j.p[c]) doc.text('X',M+c0+cw*c+cw/2,y+5.1,{align:'center'}); }
-        doc.text(String(j.p.filter(Boolean).length||''),M+CW-9,y+5,{align:'center'}); y+=rh; });
-      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(120); doc.text('Jugadores por periodo',M+2,y+5); for(let c=0;c<6;c++) doc.text(String(rows.filter(j=>j.p[c]).length),M+c0+cw*c+cw/2,y+5,{align:'center'}); y+=11; } }
+        doc.setFont('helvetica','bold'); for(let c=0;c<6;c++){ doc.rect(M+c0+cw*c+1,y+.8,cw-2,rh-1.6); const v=ppV(j.p[c]); const t=v==='L'&&!ppCert(j,c)?'LES?':({X:'X',L:'LES',S:'SUST',D:'D',F:'5F'}[v]||''); if(t){ doc.setFontSize(t.length>2?7:10); doc.text(t,M+c0+cw*c+cw/2,y+5.1,{align:'center'}); doc.setFontSize(10); } }
+        const r=ppRow(j); doc.setTextColor(!r.exc&&r.full<2?200:30,30,30); doc.text(String(r.full),M+CW-23,y+5,{align:'center'}); doc.setTextColor(r.bench<2?200:30,30,30); doc.text(String(r.bench),M+CW-9,y+5,{align:'center'}); doc.setTextColor(30); y+=rh; });
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); doc.setTextColor(120); doc.text('Empiezan en pista',M+2,y+5); for(let c=0;c<6;c++) doc.text(String(chk.per[c].st),M+c0+cw*c+cw/2,y+5,{align:'center'}); y+=8;
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110); doc.text('X juega completo · LES lesión/enfermedad certificada · LES? sin certificar · SUST entra sustituyendo · D descalificado · 5F cinco faltas · Jug./Banq.: periodos completos en los 5 primeros',M,y+3); y+=6;
+      if(chk.issues.length){ doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(190,40,40); doc.text('No cumple la normativa:',M,y+4); y+=5; doc.setFont('helvetica','normal'); chk.issues.forEach(t=>{ doc.splitTextToSize('• '+clean(t),CW).forEach(l=>{ need(4.4); doc.text(l,M,y+3.5); y+=4.4; }); }); }
+      else { doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(30,140,110); doc.text('Cumple la normativa de minibasket.',M,y+4); y+=5; }
+      y+=6; } }
   const rv=(g.riv||[]).filter(r=>String(r.n||'').trim()||String(r.o||'').trim());
   if(rv.length){ need(16); doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(166,120,20); doc.text('OBSERVACIÓN DEL RIVAL',M,y+4); y+=7;
     const c0=45; doc.setFontSize(9); doc.text('JUGADOR',M+2,y+4); doc.text('OBSERVACIÓN',M+c0+2,y+4); y+=6;
@@ -6817,9 +7011,10 @@ function entInfoOpen(){
 function entInfoLink(){
   const w=document.createElement('div'); w.style.cssText='text-align:center;margin:22px 0 6px;';
   const b=document.createElement('button'); b.type='button'; b.className='ent-info-link'; b.textContent='ℹ️ Dónde se guardan tus cosas'; b.onclick=entInfoOpen;
-  w.appendChild(b); const v=document.createElement('div'); v.className='bk-meta'; v.style.cssText='margin:4px 0 0;font-size:11px;opacity:.7;'; v.textContent='Versión de la app: '+APP_VERSION; w.appendChild(v); return w;
+  w.appendChild(b); const v=document.createElement('div'); v.className='bk-meta'; v.style.cssText='margin:4px 0 0;font-size:11px;opacity:.7;'; v.textContent='Versión '+APP_NUM+' · '+APP_VERSION; w.appendChild(v); return w;
 }
-const APP_VERSION='29/12/2026 · 18:35';
+const APP_NUM='1.6';
+const APP_VERSION='30/12/2026 · 12:35';
 function screenEntreno(){
   bkStart();
   const div=document.createElement('div');
